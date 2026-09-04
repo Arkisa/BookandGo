@@ -1,0 +1,202 @@
+/* Main container styles */
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+/* Heading styles */
+h3 {
+    color: #333;
+    margin: 30px 0 20px;
+    font-size: 24px;
+    border-bottom: 2px solid #eee;
+    padding-bottom: 10px;
+}
+
+/* Table styles */
+table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 20px 0;
+    background-color: #fff;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+th, td {
+    padding: 15px;
+    text-align: left;
+    border-bottom: 1px solid #e9ecef;
+    vertical-align: middle;
+}
+
+th {
+    background-color: #f8f9fa;
+    font-weight: 600;
+    color: #495057;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid #dee2e6;
+}
+
+tr:hover {
+    background-color: #f8f9fa;
+}
+
+tr:last-child td {
+    border-bottom: none;
+}
+
+/* Form styles */
+.form-container {
+    background-color: #fff;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    max-width: 600px;
+    margin: 20px auto;
+}
+
+label {
+    display: block;
+    margin: 10px 0 5px;
+    color: #333;
+    font-weight: 500;
+}
+
+input[type="text"],
+input[type="number"],
+textarea {
+    width: 100%;
+    padding: 8px 12px;
+    margin-bottom: 15px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    box-sizing: border-box;
+    font-size: 14px;
+}
+
+textarea {
+    resize: vertical;
+    min-height: 80px;
+}
+
+/* Button styles */
+.btn {
+    display: inline-block;
+    padding: 8px 15px;
+    margin: 5px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    background-color: #007bff;
+    color: white;
+    transition: background-color 0.2s;
+}
+
+.btn:hover {
+    background-color: #0056b3;
+}
+
+.btn.danger {
+    background-color: #dc3545;
+}
+
+.btn.danger:hover {
+    background-color: #c82333;
+}
+
+/* Table input styles */
+table input[type="text"],
+table input[type="number"],
+table textarea {
+    margin: 0;
+    width: 100%;
+    border: 1px solid #ced4da;
+    padding: 8px;
+    border-radius: 4px;
+    transition: border-color 0.2s;
+}
+
+table input[type="text"]:focus,
+table input[type="number"]:focus,
+table textarea:focus {
+    border-color: #80bdff;
+    outline: 0;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+}
+
+table textarea {
+    min-height: 60px;
+    resize: vertical;
+}
+
+/* Column specific widths */
+table th:nth-child(1), /* Title */
+table td:nth-child(1) {
+    width: 20%;
+}
+
+table th:nth-child(2), /* Price */
+table td:nth-child(2) {
+    width: 15%;
+}
+
+table th:nth-child(3), /* Description */
+table td:nth-child(3) {
+    width: 35%;
+}
+
+table th:nth-child(4), /* Duration */
+table td:nth-child(4) {
+    width: 15%;
+}
+
+table th:nth-child(5), /* Actions */
+table td:nth-child(5) {
+    width: 15%;
+    text-align: center;
+}
+
+/* Action buttons in table */
+table .btn {
+    padding: 6px 12px;
+    margin: 2px;
+    font-size: 0.875rem;
+}
+
+/* Responsive table styles */
+@media (max-width: 768px) {
+    table {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+        border-radius: 4px;
+    }
+    
+    table th:nth-child(n),
+    table td:nth-child(n) {
+        width: auto;
+    }
+    
+    th, td {
+        padding: 12px;
+    }
+    
+    table input[type="text"],
+    table input[type="number"],
+    table textarea {
+        min-width: 150px;
+    }
+    
+    table textarea {
+        min-height: 40px;
+    }
+} 
