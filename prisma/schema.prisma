@@ -1,0 +1,109 @@
+// Prisma schema for BookandGo
+// Run `npx prisma migrate dev` after editing
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  PROVIDER
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  DEACTIVATED
+  PENDING_VERIFICATION
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+  CANCELLED
+  COMPLETED
+}
+
+model User {
+  id            String        @id @default(cuid())
+  name          String
+  email         String        @unique
+  passwordHash  String
+  role          Role          @default(CUSTOMER)
+  status        AccountStatus @default(PENDING_VERIFICATION)
+  createdAt     DateTime      @default(now())
+
+  // Only used when role = PROVIDER
+  businessName String?
+  bio          String?
+  profileImage String?
+
+  services      Service[]
+  businessHours BusinessHours[]
+  blockedTimes  BlockedTime[]
+  bookings      Booking[]
+}
+
+model Service {
+  id          String   @id @default(cuid())
+  provider    User     @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  providerId  String
+  name        String
+  description String?
+  price       Decimal  @db.Decimal(10, 2)
+  isVisible   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  bookings Booking[]
+
+  @@index([providerId])
+}
+
+// One row per weekday (0 = Sunday ... 6 = Saturday) per provider.
+model BusinessHours {
+  id         String   @id @default(cuid())
+  provider   User     @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  providerId String
+  dayOfWeek  Int
+  isClosed   Boolean  @default(true)
+  openTime   DateTime? @db.Time
+  closeTime  DateTime? @db.Time
+
+  @@unique([providerId, dayOfWeek])
+}
+
+// A specific date (or date + time range) the provider is NOT bookable,
+// even if it falls within their normal weekly hours.
+model BlockedTime {
+  id         String    @id @default(cuid())
+  provider   User      @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  providerId String
+  date       DateTime  @db.Date
+  startTime  DateTime? @db.Time // null + endTime null = whole day blocked
+  endTime    DateTime? @db.Time
+
+  @@index([providerId, date])
+}
+
+model Booking {
+  id         String        @id @default(cuid())
+  customer   User          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String
+  service    Service       @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  serviceId  String
+  date       DateTime      @db.Date
+  time       DateTime      @db.Time
+  status     BookingStatus @default(PENDING)
+  notes      String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@index([customerId])
+  @@index([serviceId])
+}
