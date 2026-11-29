@@ -1,18 +1,24 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
 import { z } from "zod";
-import { authOptions } from "@/lib/auth";
+import { getActiveSession } from "@/lib/guard";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "PROVIDER") {
+  const session = await getActiveSession();
+  if (!session) return NextResponse.json({ error: "Not authorized" }, { status: 401 });
+  if (session.user.role !== "PROVIDER") {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { name: true, businessName: true, bio: true },
+    select: {
+      name: true,
+      businessName: true,
+      bio: true,
+      profileImage: true,
+      isListed: true,
+    },
   });
 
   return NextResponse.json(user);
@@ -24,12 +30,18 @@ const profileSchema = z.object({
 });
 
 export async function PATCH(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "PROVIDER") {
+  const session = await getActiveSession();
+  if (!session) return NextResponse.json({ error: "Not authorized" }, { status: 401 });
+  if (session.user.role !== "PROVIDER") {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
-  const body = await req.json();
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
+  }
   const parsed = profileSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
