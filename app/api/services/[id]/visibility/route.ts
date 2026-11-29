@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { getActiveSession } from "@/lib/guard";
 import { prisma } from "@/lib/prisma";
 
 export async function PATCH(
   _req: Request,
   { params }: { params: { id: string } }
 ) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "PROVIDER") {
+  const session = await getActiveSession();
+  if (!session) return NextResponse.json({ error: "Not authorized" }, { status: 401 });
+  if (session.user.role !== "PROVIDER") {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
@@ -22,5 +22,5 @@ export async function PATCH(
     data: { isVisible: !service.isVisible },
   });
 
-  return NextResponse.json(updated);
+  return NextResponse.json({ ...updated, price: updated.price.toFixed(2) });
 }

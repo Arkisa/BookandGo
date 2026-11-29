@@ -1,13 +1,29 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { authOptions } from "@/lib/auth";
+import { getActiveSession } from "@/lib/guard";
 import { prisma } from "@/lib/prisma";
 
+const priceSchema = z
+  .number({ invalid_type_error: "Price must be a number" })
+  .finite("Price must be a valid number")
+  .min(0, "Price must be 0 or more")
+  .max(99_999_999.99, "Price cannot exceed 99,999,999.99")
+  .refine((value) => Number(value.toFixed(2)) === value, {
+    message: "Price must have at most 2 decimal places",
+  });
+
+const durationHoursSchema = z
+  .number({ invalid_type_error: "Duration must be a whole number from 1 to 12" })
+  .int("Duration must be a whole number from 1 to 12")
+  .min(1, "Duration must be from 1 to 12 hours")
+  .max(12, "Duration must be from 1 to 12 hours");
+
 const updateSchema = z.object({
-  name: z.string().trim().min(1).optional(),
+  name: z.string().trim().min(1, "Title is required"),
   description: z.string().trim().optional(),
-  price: z.number().nonnegative().optional(),
+  price: priceSchema,
+  durationHours: durationHoursSchema,
 });
 
 async function assertOwnership(serviceId: string, providerId: string) {
@@ -20,8 +36,9 @@ export async function PATCH(
   req: Request,
   { params }: { params: { id: string } }
 ) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "PROVIDER") {
+  const session = await getActiveSession();
+  if (!session) return NextResponse.json({ error: "Not authorized" }, { status: 401 });
+  if (session.user.role !== "PROVIDER") {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
@@ -30,7 +47,12 @@ export async function PATCH(
     return NextResponse.json({ error: "Service not found" }, { status: 404 });
   }
 
-  const body = await req.json();
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
+  }
   const parsed = updateSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -41,18 +63,24 @@ export async function PATCH(
 
   const updated = await prisma.service.update({
     where: { id: params.id },
-    data: parsed.data,
+    data: {
+      ...parsed.data,
+      ...(parsed.data.description !== undefined
+        ? { description: parsed.data.description || null }
+        : {}),
+    },
   });
 
-  return NextResponse.json(updated);
+  return NextResponse.json({ ...updated, price: updated.price.toFixed(2) });
 }
 
 export async function DELETE(
   _req: Request,
   { params }: { params: { id: string } }
 ) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "PROVIDER") {
+  const session = await getActiveSession();
+  if (!session) return NextResponse.json({ error: "Not authorized" }, { status: 401 });
+  if (session.user.role !== "PROVIDER") {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
@@ -61,6 +89,28 @@ export async function DELETE(
     return NextResponse.json({ error: "Service not found" }, { status: 404 });
   }
 
-  await prisma.service.delete({ where: { id: params.id } });
-  return NextResponse.json({ ok: true });
+  const bookingCount = await prisma.booking.count({ where: { serviceId: params.id } });
+  if (bookingCount > 0) {
+    return NextResponse.json(
+      { error: "This service has bookings. Hide it instead." },
+      { status: 409 }
+    );
+  }
+
+  try {
+    await prisma.service.delete({ where: { id: params.id } });
+  } catch (err) {
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      (err.code === "P2003" || err.code === "P2014")
+    ) {
+      return NextResponse.json(
+        { error: "This service has bookings. Hide it instead." },
+        { status: 409 }
+      );
+    }
+    throw err;
+  }
+
+  return NextResponse.json({ success: true });
 }
