@@ -45,7 +45,7 @@ export default function ServiceDetailsPage() {
     if (!service || !date) return;
     setLoadingHours(true);
     setSelectedTime("");
-    fetch(`/api/availability?providerId=${service.providerId}&date=${date}`)
+    fetch(`/api/availability?serviceId=${service.id}&date=${date}`)
       .then((res) => res.json())
       .then(setHours)
       .finally(() => setLoadingHours(false));

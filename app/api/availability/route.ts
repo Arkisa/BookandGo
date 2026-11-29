@@ -1,16 +1,19 @@
 import { NextResponse } from "next/server";
-import { getAvailableHours } from "@/lib/availability";
+import { getAvailableHours, isValidDateStr } from "@/lib/availability";
 
-// GET /api/availability?providerId=xyz&date=YYYY-MM-DD -> bookable hours that day
+// GET /api/availability?serviceId=xyz&date=YYYY-MM-DD -> ["09:00", "10:00", ...]
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const providerId = searchParams.get("providerId");
+  const serviceId = searchParams.get("serviceId");
   const date = searchParams.get("date");
 
-  if (!providerId || !date) {
-    return NextResponse.json({ error: "providerId and date are required" }, { status: 400 });
+  if (!serviceId || !date) {
+    return NextResponse.json({ error: "serviceId and date are required" }, { status: 400 });
+  }
+  if (!isValidDateStr(date)) {
+    return NextResponse.json({ error: "date must be a real date in YYYY-MM-DD format" }, { status: 400 });
   }
 
-  const hours = await getAvailableHours(providerId, date);
+  const hours = await getAvailableHours(serviceId, date);
   return NextResponse.json(hours);
 }
