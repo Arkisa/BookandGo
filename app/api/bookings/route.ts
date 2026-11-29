@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
+import { getActiveSession } from "@/lib/guard";
 import { prisma } from "@/lib/prisma";
-import { getAvailableHours } from "@/lib/availability";
+import {
+  getAvailableHours,
+  getNowInAppTz,
+  isValidDateStr,
+  isValidTimeStr,
+} from "@/lib/availability";
 
 // GET /api/bookings -> customer sees their own bookings, provider sees incoming ones
 export async function GET() {
@@ -34,20 +41,40 @@ export async function GET() {
 }
 
 const createBookingSchema = z.object({
-  serviceId: z.string(),
+  serviceId: z.string().min(1, "serviceId is required"),
   date: z.string(), // "YYYY-MM-DD"
   time: z.string(), // "HH:MM"
-  notes: z.string().trim().optional(),
+  notes: z.string().trim().max(500, "Notes are too long").optional(),
 });
 
 // POST /api/bookings -> customer requests a booking at a specific date + time
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "CUSTOMER") {
-    return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+  // 1. Who is asking?
+  const session = await getActiveSession();
+  if (!session) {
+    return NextResponse.json({ error: "Not authorized" }, { status: 401 });
+  }
+  if (session.user.role !== "CUSTOMER") {
+    return NextResponse.json({ error: "Only customers can book" }, { status: 403 });
   }
 
-  const body = await req.json();
+  // getActiveSession only blocks DEACTIVATED, so check for ACTIVE ourselves
+  const customer = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { status: true },
+  });
+  if (!customer || customer.status !== "ACTIVE") {
+    return NextResponse.json({ error: "Your account must be active to book" }, { status: 403 });
+  }
+
+  // 2. Validate the input (bad input = 400, never a crash)
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
+  }
+
   const parsed = createBookingSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -56,30 +83,76 @@ export async function POST(req: Request) {
     );
   }
 
-  const { serviceId, date, time, notes } = parsed.data;
+  const { serviceId, date, time } = parsed.data;
+  const notes = parsed.data.notes || undefined;
 
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
-  if (!service || !service.isVisible) {
+  if (!isValidDateStr(date)) {
+    return NextResponse.json(
+      { error: "date must be a real date in YYYY-MM-DD format" },
+      { status: 400 }
+    );
+  }
+  if (!isValidTimeStr(time)) {
+    return NextResponse.json({ error: "time must be in HH:MM format" }, { status: 400 });
+  }
+  if (date < getNowInAppTz().dateStr) {
+    return NextResponse.json({ error: "You can't book a date in the past" }, { status: 400 });
+  }
+
+  // 3. The service must be visible, and its provider listed + ACTIVE
+  const service = await prisma.service.findUnique({
+    where: { id: serviceId },
+    include: { provider: { select: { status: true, isListed: true } } },
+  });
+  if (
+    !service ||
+    !service.isVisible ||
+    service.provider.status !== "ACTIVE" ||
+    !service.provider.isListed
+  ) {
     return NextResponse.json({ error: "Service not found" }, { status: 404 });
   }
 
-  const availableHours = await getAvailableHours(service.providerId, date);
-  if (!availableHours.includes(time)) {
-    return NextResponse.json(
-      { error: "That time isn't available. Please pick another." },
-      { status: 409 }
+  // 4. Re-check availability and create the booking in ONE transaction.
+  //    Serializable means that if two customers try the same slot at the
+  //    same moment, the database makes one of them fail instead of
+  //    letting both succeed.
+  try {
+    const booking = await prisma.$transaction(
+      async (tx) => {
+        const available = await getAvailableHours(serviceId, date, tx);
+        if (!available.includes(time)) return null;
+
+        return tx.booking.create({
+          data: {
+            customerId: session.user.id,
+            serviceId,
+            date: new Date(`${date}T00:00:00.000Z`),
+            time: new Date(`1970-01-01T${time}:00.000Z`),
+            notes,
+          },
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
     );
+
+    if (!booking) {
+      return NextResponse.json(
+        { error: "That time isn't available. Please pick another." },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json(booking, { status: 201 });
+  } catch (err) {
+    // P2034 = the database detected a clash with another booking at the same moment
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") {
+      return NextResponse.json(
+        { error: "Someone just took that slot. Please pick another." },
+        { status: 409 }
+      );
+    }
+    console.error("Create booking failed:", err);
+    return NextResponse.json({ error: "Could not create the booking" }, { status: 500 });
   }
-
-  const booking = await prisma.booking.create({
-    data: {
-      customerId: session.user.id,
-      serviceId,
-      date: new Date(`${date}T00:00:00.000Z`),
-      time: new Date(`1970-01-01T${time}:00Z`),
-      notes,
-    },
-  });
-
-  return NextResponse.json(booking, { status: 201 });
 }
