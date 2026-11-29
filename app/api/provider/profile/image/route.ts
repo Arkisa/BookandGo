@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { getActiveSession } from "@/lib/guard";
 import { prisma } from "@/lib/prisma";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
@@ -13,8 +12,9 @@ const ALLOWED_TYPES: Record<string, string> = {
 };
 
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "PROVIDER") {
+  const session = await getActiveSession();
+  if (!session) return NextResponse.json({ error: "Not authorized" }, { status: 401 });
+  if (session.user.role !== "PROVIDER") {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
