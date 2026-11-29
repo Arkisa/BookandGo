@@ -16,6 +16,13 @@ CREATE TABLE "User" (
     "role" "Role" NOT NULL DEFAULT 'CUSTOMER',
     "status" "AccountStatus" NOT NULL DEFAULT 'PENDING_VERIFICATION',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "firstName" TEXT NOT NULL,
+    "lastName" TEXT NOT NULL,
+    "age" INTEGER,
+    "isListed" BOOLEAN NOT NULL DEFAULT true,
+    "businessName" TEXT,
+    "bio" TEXT,
+    "profileImage" TEXT,
 
     CONSTRAINT "User_pkey" PRIMARY KEY ("id")
 );
@@ -27,6 +34,7 @@ CREATE TABLE "Service" (
     "name" TEXT NOT NULL,
     "description" TEXT,
     "price" DECIMAL(10,2) NOT NULL,
+    "durationHours" INTEGER NOT NULL DEFAULT 1,
     "isVisible" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -34,15 +42,26 @@ CREATE TABLE "Service" (
 );
 
 -- CreateTable
-CREATE TABLE "AvailabilitySlot" (
+CREATE TABLE "BusinessHours" (
+    "id" TEXT NOT NULL,
+    "providerId" TEXT NOT NULL,
+    "dayOfWeek" INTEGER NOT NULL,
+    "isClosed" BOOLEAN NOT NULL DEFAULT true,
+    "openTime" TIME,
+    "closeTime" TIME,
+
+    CONSTRAINT "BusinessHours_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "BlockedTime" (
     "id" TEXT NOT NULL,
     "providerId" TEXT NOT NULL,
     "date" DATE NOT NULL,
-    "startTime" TIME NOT NULL,
-    "endTime" TIME NOT NULL,
-    "isBooked" BOOLEAN NOT NULL DEFAULT false,
+    "startTime" TIME,
+    "endTime" TIME,
 
-    CONSTRAINT "AvailabilitySlot_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "BlockedTime_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -50,7 +69,8 @@ CREATE TABLE "Booking" (
     "id" TEXT NOT NULL,
     "customerId" TEXT NOT NULL,
     "serviceId" TEXT NOT NULL,
-    "slotId" TEXT,
+    "date" DATE NOT NULL,
+    "time" TIME NOT NULL,
     "status" "BookingStatus" NOT NULL DEFAULT 'PENDING',
     "notes" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -66,10 +86,10 @@ CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
 CREATE INDEX "Service_providerId_idx" ON "Service"("providerId");
 
 -- CreateIndex
-CREATE INDEX "AvailabilitySlot_providerId_date_idx" ON "AvailabilitySlot"("providerId", "date");
+CREATE UNIQUE INDEX "BusinessHours_providerId_dayOfWeek_key" ON "BusinessHours"("providerId", "dayOfWeek");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Booking_slotId_key" ON "Booking"("slotId");
+CREATE INDEX "BlockedTime_providerId_date_idx" ON "BlockedTime"("providerId", "date");
 
 -- CreateIndex
 CREATE INDEX "Booking_customerId_idx" ON "Booking"("customerId");
@@ -81,13 +101,13 @@ CREATE INDEX "Booking_serviceId_idx" ON "Booking"("serviceId");
 ALTER TABLE "Service" ADD CONSTRAINT "Service_providerId_fkey" FOREIGN KEY ("providerId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "AvailabilitySlot" ADD CONSTRAINT "AvailabilitySlot_providerId_fkey" FOREIGN KEY ("providerId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "BusinessHours" ADD CONSTRAINT "BusinessHours_providerId_fkey" FOREIGN KEY ("providerId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "BlockedTime" ADD CONSTRAINT "BlockedTime_providerId_fkey" FOREIGN KEY ("providerId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Booking" ADD CONSTRAINT "Booking_customerId_fkey" FOREIGN KEY ("customerId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Booking" ADD CONSTRAINT "Booking_serviceId_fkey" FOREIGN KEY ("serviceId") REFERENCES "Service"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "Booking" ADD CONSTRAINT "Booking_slotId_fkey" FOREIGN KEY ("slotId") REFERENCES "AvailabilitySlot"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Booking" ADD CONSTRAINT "Booking_serviceId_fkey" FOREIGN KEY ("serviceId") REFERENCES "Service"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

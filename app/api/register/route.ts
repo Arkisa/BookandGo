@@ -9,6 +9,8 @@ const registerSchema = z.object({
   email: z.string().trim().email("Enter a valid email"),
   password: z.string().min(8, "Password must be at least 8 characters"),
   role: z.enum(["CUSTOMER", "PROVIDER"]),
+  // Optional for now; Member 1 makes it required once the form has an Age field
+  age: z.number().int().min(13).max(120).optional(),
 });
 
 export async function POST(req: Request) {
@@ -21,7 +23,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: message }, { status: 400 });
     }
 
-    const { firstName, lastName, email, password, role } = parsed.data;
+    const { firstName, lastName, email, password, role, age } = parsed.data;
     const normalizedEmail = email.toLowerCase();
 
     const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
@@ -37,6 +39,9 @@ export async function POST(req: Request) {
     await prisma.user.create({
       data: {
         name: `${firstName} ${lastName}`,
+        firstName,
+        lastName,
+        age,
         email: normalizedEmail,
         passwordHash,
         role,
