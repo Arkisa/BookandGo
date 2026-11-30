@@ -19,12 +19,15 @@ const statusColor: Record<string, string> = {
   COMPLETED: "text-slate",
 };
 
+const downloadButton =
+  "rounded-sm border border-ink/20 bg-white px-3 py-1.5 text-sm text-ink hover:border-forest";
+
 export default function CustomerBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-    useEffect(() => {
+  useEffect(() => {
     fetch("/api/bookings")
       .then(async (res) => {
         const data = await res.json();
@@ -51,7 +54,7 @@ export default function CustomerBookingsPage() {
       {!loading && !error && bookings.length === 0 && (
         <p className="mt-6 text-sm text-slate">You haven't booked anything yet.</p>
       )}
-      
+
       <div className="mt-6 space-y-3">
         {bookings.map((b) => (
           <div key={b.id} className="rounded-sm border border-ink/15 bg-white p-4">
@@ -64,8 +67,30 @@ export default function CustomerBookingsPage() {
             </p>
             <p className="mt-1 text-sm text-slate">
               {new Date(b.date).toLocaleDateString(undefined, { timeZone: "UTC" })} ·{" "}
-              {new Date(b.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })}
+              {new Date(b.time).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+                timeZone: "UTC",
+              })}
             </p>
+
+            {(b.status === "CONFIRMED" || b.status === "COMPLETED") && (
+              <div className="mt-3 flex gap-2">
+                {b.status === "CONFIRMED" && (
+                  <a
+                    href={`/api/bookings/${b.id}/google-calendar`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={downloadButton}
+                  >
+                    Add to Google Calendar
+                  </a>
+                )}
+                <a href={`/api/bookings/${b.id}/receipt`} className={downloadButton}>
+                  Download receipt
+                </a>
+              </div>
+            )}
           </div>
         ))}
       </div>
