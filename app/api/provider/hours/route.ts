@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
 import { z } from "zod";
-import { authOptions } from "@/lib/auth";
+import { getActiveSession } from "@/lib/guard";
 import { prisma } from "@/lib/prisma";
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
+const HOUR_TIME_PATTERN = /^(?:[01]\d|2[0-3]):00$/;
 
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "PROVIDER") {
+  const session = await getActiveSession();
+  if (!session) return NextResponse.json({ error: "Not authorized" }, { status: 401 });
+  if (session.user.role !== "PROVIDER") {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
@@ -31,20 +32,42 @@ export async function GET() {
 }
 
 const dayHoursSchema = z.object({
-  dayOfWeek: z.number().min(0).max(6),
+  dayOfWeek: z.number().int().min(0).max(6),
   isClosed: z.boolean(),
-  openTime: z.string(),
-  closeTime: z.string(),
+  openTime: z.string().regex(HOUR_TIME_PATTERN, "Open time must be on the hour (00:00 to 23:00)."),
+  closeTime: z.string().regex(HOUR_TIME_PATTERN, "Close time must be on the hour (00:00 to 23:00)."),
+}).superRefine((day, ctx) => {
+  if (!day.isClosed && day.closeTime <= day.openTime) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["closeTime"],
+      message: "Close time must be later than open time.",
+    });
+  }
 });
-const hoursSchema = z.array(dayHoursSchema).length(7);
+
+const hoursSchema = z.array(dayHoursSchema).length(7).superRefine((days, ctx) => {
+  if (new Set(days.map((day) => day.dayOfWeek)).size !== DAYS.length) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Provide each weekday exactly once.",
+    });
+  }
+});
 
 export async function PUT(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "PROVIDER") {
+  const session = await getActiveSession();
+  if (!session) return NextResponse.json({ error: "Not authorized" }, { status: 401 });
+  if (session.user.role !== "PROVIDER") {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
-  const body = await req.json();
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
+  }
   const parsed = hoursSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
