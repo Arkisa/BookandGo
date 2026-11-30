@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-// GET /api/providers?q=search -> public list of businesses with at least one visible service
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const q = searchParams.get("q")?.trim() ?? "";
@@ -9,11 +8,18 @@ export async function GET(req: Request) {
   const providers = await prisma.user.findMany({
     where: {
       role: "PROVIDER",
+      status: "ACTIVE",
+      isListed: true,
       services: { some: { isVisible: true } },
       ...(q && {
         OR: [
           { businessName: { contains: q, mode: "insensitive" } },
           { name: { contains: q, mode: "insensitive" } },
+          {
+            services: {
+              some: { isVisible: true, name: { contains: q, mode: "insensitive" } },
+            },
+          },
         ],
       }),
     },

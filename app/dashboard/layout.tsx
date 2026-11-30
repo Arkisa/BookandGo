@@ -1,7 +1,9 @@
 import { getServerSession } from "next-auth/next";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { DashboardNav } from "@/components/DashboardNav";
+import { DeactivationGuard } from "@/components/DeactivationGuard";
 
 export default async function DashboardLayout({
   children,
@@ -11,8 +13,16 @@ export default async function DashboardLayout({
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
 
+  // A deactivated user still has a valid login token, so check the database
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { status: true },
+  });
+  if (user?.status === "DEACTIVATED") redirect("/account-deactivated");
+
   return (
     <div className="min-h-screen bg-paper">
+      <DeactivationGuard />
       <DashboardNav role={session.user.role} name={session.user.name} />
       {children}
     </div>
