@@ -30,7 +30,7 @@ export async function GET() {
   if (session.user.role === "PROVIDER") {
     const bookings = await prisma.booking.findMany({
       where: { service: { providerId: session.user.id } },
-      include: { service: true, customer: { select: { name: true, email: true } } },
+      include: { service: true, customer: { select: { name: true, email: true, profileImage: true } } },
       orderBy: { createdAt: "desc" },
     });
     return NextResponse.json(bookings);

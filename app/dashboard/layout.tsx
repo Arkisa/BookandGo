@@ -16,14 +16,18 @@ export default async function DashboardLayout({
   // A deactivated user still has a valid login token, so check the database
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { status: true },
+    select: { status: true, profileImage: true },
   });
   if (user?.status === "DEACTIVATED") redirect("/account-deactivated");
 
   return (
     <div className="min-h-screen bg-paper">
       <DeactivationGuard />
-      <DashboardNav role={session.user.role} name={session.user.name} />
+            <DashboardNav
+        role={session.user.role}
+        name={session.user.name}
+        image={user?.profileImage ?? null}
+      />
       {children}
     </div>
   );
