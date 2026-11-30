@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { getNowInAppTz } from "@/lib/availability";
+import { getNowInAppTz } from "@/lib/appTime";
 
 type Booking = {
   id: string;
