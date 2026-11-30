@@ -2,15 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getActiveSession } from "@/lib/guard";
 import { prisma } from "@/lib/prisma";
+import { getNowInAppTz } from "@/lib/availability";
 
 const HOUR_TIME_PATTERN = /^(?:[01]\d|2[0-3]):00$/;
-
-function currentDateKey() {
-  const today = new Date();
-  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(
-    today.getDate()
-  ).padStart(2, "0")}`;
-}
 
 function isValidDateKey(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -34,7 +28,7 @@ export async function GET() {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
-  const today = currentDateKey();
+  const today = getNowInAppTz().dateStr;
   const blocked = await prisma.blockedTime.findMany({
     where: {
       providerId: session.user.id,
@@ -117,7 +111,7 @@ export async function POST(req: Request) {
   if (!isValidDateKey(date)) {
     return NextResponse.json({ error: "Date must be a valid calendar date." }, { status: 400 });
   }
-  if (date < currentDateKey()) {
+  if (date < getNowInAppTz().dateStr) {
     return NextResponse.json({ error: "Date cannot be in the past." }, { status: 400 });
   }
 
