@@ -45,6 +45,8 @@ export async function GET(req: Request) {
   const services = await prisma.service.findMany({
     where: {
       isVisible: true,
+      // Hide services from providers who are unlisted or deactivated
+      provider: { isListed: true, status: "ACTIVE" },
       ...(q && { name: { contains: q, mode: "insensitive" } }),
     },
     include: { provider: { select: { name: true, businessName: true } } },
