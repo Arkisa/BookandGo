@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getActiveSession } from "@/lib/guard";
 import { prisma } from "@/lib/prisma";
+import { sendBookingEmails } from "@/lib/bookingEmails";
 
 // PENDING can never be a target: nobody moves a booking back to PENDING
 const statusSchema = z.object({
@@ -104,6 +105,15 @@ export async function PATCH(
     );
   }
 
+    if (next === "CONFIRMED") void sendBookingEmails(params.id, "CONFIRMED");
+  else if (next === "DECLINED") void sendBookingEmails(params.id, "DECLINED");
+  else if (next === "CANCELLED") {
+    void sendBookingEmails(
+      params.id,
+      isOwningProvider ? "CANCELLED_BY_PROVIDER" : "CANCELLED_BY_CUSTOMER"
+    );
+  }
+  
   const updated = await prisma.booking.findUnique({ where: { id: params.id } });
   return NextResponse.json(updated);
 }

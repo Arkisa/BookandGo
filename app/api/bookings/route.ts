@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { sendBookingEmails } from "@/lib/bookingEmails";
 import { getActiveSession } from "@/lib/guard";
 import { prisma } from "@/lib/prisma";
 import {
@@ -141,7 +142,9 @@ export async function POST(req: Request) {
       );
     }
 
+    void sendBookingEmails(booking.id, "REQUESTED");
     return NextResponse.json(booking, { status: 201 });
+
   } catch (err) {
     // P2034 = the database detected a clash with another booking at the same moment
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") {
