@@ -7,7 +7,7 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   const provider = await prisma.user.findFirst({
-    where: { id: params.id, role: "PROVIDER" },
+    where: { id: params.id, role: "PROVIDER", status: "ACTIVE", isListed: true },
     select: {
       id: true,
       name: true,
@@ -16,7 +16,7 @@ export async function GET(
       profileImage: true,
       services: {
         where: { isVisible: true },
-        select: { id: true, name: true, description: true, price: true },
+        select: { id: true, name: true, description: true, price: true, durationHours: true },
         orderBy: { createdAt: "desc" },
       },
     },

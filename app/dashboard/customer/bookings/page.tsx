@@ -22,11 +22,23 @@ const statusColor: Record<string, string> = {
 export default function CustomerBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
+    useEffect(() => {
     fetch("/api/bookings")
-      .then((res) => res.json())
-      .then(setBookings)
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data)) {
+          setError(
+            res.status === 401
+              ? "Your session has ended or your account is deactivated."
+              : "Couldn't load your bookings. Please try again."
+          );
+          return;
+        }
+        setBookings(data);
+      })
+      .catch(() => setError("Couldn't load your bookings. Please try again."))
       .finally(() => setLoading(false));
   }, []);
 
@@ -35,10 +47,11 @@ export default function CustomerBookingsPage() {
       <h1 className="font-serif text-3xl text-ink">Your bookings</h1>
 
       {loading && <p className="mt-6 text-sm text-slate">Loading...</p>}
-      {!loading && bookings.length === 0 && (
+      {error && <p className="mt-6 text-sm text-stamp">{error}</p>}
+      {!loading && !error && bookings.length === 0 && (
         <p className="mt-6 text-sm text-slate">You haven't booked anything yet.</p>
       )}
-
+      
       <div className="mt-6 space-y-3">
         {bookings.map((b) => (
           <div key={b.id} className="rounded-sm border border-ink/15 bg-white p-4">

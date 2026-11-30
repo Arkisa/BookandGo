@@ -1,3 +1,4 @@
+import { getNowInAppTz } from "@/lib/availability";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -60,7 +61,26 @@ export async function PATCH(
       { status: 400 }
     );
   }
-
+    // Changing the duration would change how long existing bookings block time
+  if (parsed.data.durationHours !== owned.durationHours) {
+    const today = getNowInAppTz().dateStr;
+    const upcoming = await prisma.booking.count({
+      where: {
+        serviceId: params.id,
+        status: { in: ["PENDING", "CONFIRMED"] },
+        date: { gte: new Date(`${today}T00:00:00.000Z`) },
+      },
+    });
+    if (upcoming > 0) {
+      return NextResponse.json(
+        {
+          error:
+            "You can't change the duration while this service has upcoming bookings. Cancel or complete them first, or add a new service.",
+        },
+        { status: 409 }
+      );
+    }
+  }
   const updated = await prisma.service.update({
     where: { id: params.id },
     data: {

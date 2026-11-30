@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { authOptions } from "@/lib/auth";
 import { getActiveSession } from "@/lib/guard";
 import { prisma } from "@/lib/prisma";
 import {
@@ -14,7 +12,7 @@ import {
 
 // GET /api/bookings -> customer sees their own bookings, provider sees incoming ones
 export async function GET() {
-  const session = await getServerSession(authOptions);
+  const session = await getActiveSession();
   if (!session) {
     return NextResponse.json({ error: "Not authorized" }, { status: 401 });
   }
