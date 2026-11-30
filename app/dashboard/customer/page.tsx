@@ -43,7 +43,7 @@ export default function CustomerDashboard() {
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search businesses or services..."
+        placeholder="Search services..."
         className="mt-6 w-full max-w-md rounded-sm border border-ink/20 px-3 py-2 text-sm"
       />
 

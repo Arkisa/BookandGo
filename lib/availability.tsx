@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
-// ---------- Helpers shared with the booking API (Task 5) ----------
+// ---------- Helpers shared with the booking API ----------
 
 export function isValidDateStr(dateStr: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
