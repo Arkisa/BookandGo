@@ -31,7 +31,7 @@ function LoginForm() {
       return;
     }
     if (res?.error) {
-      setError(res.error);
+      setError("Invalid email or password");
       return;
     }
 
