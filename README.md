@@ -1,35 +1,63 @@
 # BookandGo
 
-A service-booking platform. Customers book services from providers (for example computer shop seats or massage), and an admin manages accounts.
+A service-booking platform. Customers book time slots with service providers (for example computer shop seats, massage, or haircuts), providers manage their own services and schedule, and an admin manages accounts.
 
-**Tech:** Next.js 14 + TypeScript, Tailwind CSS, PostgreSQL with Prisma, NextAuth, Nodemailer (email), Cloudinary (image uploads).
+**Tech:** Next.js 14 (App Router) + TypeScript, Tailwind CSS, PostgreSQL with Prisma, NextAuth (credentials + JWT sessions), Zod validation, Nodemailer (email), Cloudinary (image uploads), pdf-lib (PDF receipts).
 
-## What it contains
+## Features
 
-**Customer**
+### Customer
 - Register and log in
-- Browse and search providers
-- View a provider's services and prices
-- Pick a date and time, and request a booking
-- Track bookings under My Bookings
-- Upload a profile picture under My Profile
+- Browse and search providers (by business name, provider name, or service name)
+- Open a provider's page to see their services, prices, and durations
+- Pick a date and see only the time slots that are actually open
+- Request a booking with optional notes (up to 500 characters)
+- Track bookings under **My bookings**
+- Cancel a pending or confirmed booking
+- **Add to Google Calendar** and **download a PDF receipt** for confirmed or completed bookings
+- Upload a profile picture under **My profile**
 - Get email updates about their bookings
 
-**Service provider**
-- Edit the business profile (name, bio, picture)
-- Add, hide, or delete services and prices
-- Set weekly opening hours and blocked dates
-- Confirm or decline booking requests
+### Service provider
+- Edit the business profile (business name, bio, picture) from the Overview page
+- Add, edit, hide, or delete services, with a price and a duration of 1 to 12 hours
+- **Hide or show the whole business** from customer search with one button
+- Set weekly opening hours (on the hour) and block specific dates or time ranges
+- Confirm or decline booking requests, then mark confirmed bookings as completed or cancel them
 - See customer pictures and details on booking requests
-- See bookings on a calendar
-- Get an email when a customer requests a booking
+- See all bookings on a calendar with Month, Week, and Day views
+- Download a PDF receipt for confirmed or completed bookings
+- Get an email when a customer requests or cancels a booking
 
-**Admin**
-- View all users
-- Activate or deactivate accounts
+### Admin
+- View all non-admin users
+- Activate or deactivate accounts. A deactivated user is sent to an "account deactivated" page on their next click and can no longer log in.
 
-**Everyone**
+### Everyone
 - Profile picture shown in the top navigation (initials are shown if there is no picture)
+- Role-based route protection: each role can only open its own dashboard
+
+## How booking works
+
+**Booking statuses:** `PENDING`, `CONFIRMED`, `DECLINED`, `CANCELLED`, `COMPLETED`.
+
+| Who | From | Can change to |
+| --- | --- | --- |
+| Customer | Pending | Cancelled |
+| Customer | Confirmed | Cancelled |
+| Provider | Pending | Confirmed, Declined |
+| Provider | Confirmed | Completed, Cancelled |
+
+Declined, cancelled, and completed bookings are final.
+
+**A time slot is offered only if all of these are true:**
+- The service is visible, and its provider is active and listed
+- The whole booking (start time plus the service's duration) fits inside that day's opening hours
+- It does not overlap a blocked date or time range
+- It does not overlap a pending or confirmed booking of the **same service** (for example "PC 1" and "PC 2" are separate services, so they can be booked at the same time)
+- It is in the future, using the app timezone (`APP_TIMEZONE`)
+
+The availability check and the booking are saved in one serializable database transaction, so if two customers try to book the same slot at the same moment, only one succeeds.
 
 ## Integrations
 
@@ -47,17 +75,28 @@ If the SMTP settings are blank, emails are skipped and a message is logged. Book
 
 **2. Cloudinary image uploads**
 
-Profile pictures for customers and providers are uploaded to Cloudinary. Each user has one picture, cropped to a square, and uploading again replaces it.
+Profile pictures for customers and providers are uploaded to Cloudinary (JPG, PNG, or WEBP, up to 5 MB). Each user has one picture, cropped to a 400x400 square around the face, and uploading again replaces it. If Cloudinary is not configured, uploads return an error and the rest of the app still works.
 
-**Folders**
+**3. Add to Google Calendar**
+
+For confirmed bookings, the app redirects to a Google Calendar "new event" page with the service, provider, customer, notes, and booking reference already filled in. The event length matches the service duration, and times use `APP_TIMEZONE`. This is a prefilled link, so no Google login or API key is needed.
+
+**4. PDF receipts**
+
+Confirmed and completed bookings can be downloaded as a PDF receipt (reference, status, service, provider, customer, date, time, duration, notes, and price in PHP). Only the customer or provider on that booking can download it.
+
+## Project structure
+
 ```
-app/api/        API routes (auth, bookings, availability, providers, services, admin, account)
+app/api/        API routes (auth, register, bookings, availability, providers,
+                provider settings, services, admin, account)
 app/dashboard/  Pages for customer, provider, and admin
-components/     Shared UI (navigation, sign out, avatar)
-lib/            Prisma client, auth config, availability logic, session guard,
-                mailer, booking emails, Cloudinary upload
+components/     Shared UI (navigation, sign out, avatar, deactivation guard)
+lib/            Prisma client, auth config, session guard, availability logic,
+                mailer, booking emails, Cloudinary upload,
+                Google Calendar link, PDF receipt
 prisma/         Database schema, migrations, seed script
-middleware.ts   Role-based route protection
+middleware.ts   Role-based route protection for /dashboard
 ```
 
 **Database tables:** `User`, `Service`, `BusinessHours`, `BlockedTime`, `Booking`.
@@ -73,11 +112,7 @@ You need Node.js 18.17 or newer, PostgreSQL, Git, a Cloudinary account (free), a
    cd BookandGo
    npm install
    ```
-3. Copy `.env.example` to `.env` (`copy .env.example .env` on Windows, `cp .env.example .env` on Mac or Linux). Open `.env` and fill in:
-   - `DATABASE_URL`: your PostgreSQL password
-   - `NEXTAUTH_SECRET`: any long random text
-   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: from your Cloudinary dashboard under API Keys
-   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`: for Gmail, turn on 2-Step Verification, then create an app password at https://myaccount.google.com/apppasswords and use it as `SMTP_PASS`
+3. Copy `.env.example` to `.env` (`copy .env.example .env` on Windows, `cp .env.example .env` on Mac or Linux). Open `.env` and fill in the values from the table below.
 4. Run:
    ```bash
    npx prisma migrate dev
@@ -87,6 +122,24 @@ You need Node.js 18.17 or newer, PostgreSQL, Git, a Cloudinary account (free), a
 5. Open http://localhost:3000
 
 Never commit your `.env` file.
+
+### Environment variables
+
+| Variable | What it is |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string. Replace `yourpassword` with your PostgreSQL password. |
+| `NEXTAUTH_SECRET` | Any long random text (for example the output of `openssl rand -base64 32`). |
+| `NEXTAUTH_URL` | The site address. Use `http://localhost:3000` locally. |
+| `APP_TIMEZONE` | Timezone used for "today", "in the past", and calendar events. Default `Asia/Manila`. Use an IANA name such as `America/New_York`. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Email settings. For Gmail, turn on 2-Step Verification, then create an app password at https://myaccount.google.com/apppasswords and use it as `SMTP_PASS`. Leave blank to skip emails. |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | From your Cloudinary dashboard under API Keys. Leave blank to disable picture uploads. |
+
+> The Cloudinary variables are not in `.env.example` yet. Add these three lines to your `.env`:
+> ```
+> CLOUDINARY_CLOUD_NAME="your-cloud-name"
+> CLOUDINARY_API_KEY="your-api-key"
+> CLOUDINARY_API_SECRET="your-api-secret"
+> ```
 
 ## How to test it
 
@@ -102,6 +155,13 @@ Use a normal browser window for one account and a private window for another, so
 
 To receive the test emails, register with addresses you can open. Gmail delivers `yourname+customer@gmail.com` and `yourname+provider@gmail.com` to the same inbox as `yourname@gmail.com`, so you can test both roles with one mailbox.
 
+**Try the full booking flow**
+1. As the provider: on **Prices**, add a service. On **Availability**, open at least one weekday and set the hours.
+2. As the customer: open the provider, pick the service and a date, choose a time slot, and request the booking.
+3. As the provider: open **Requests** and confirm it. The booking appears on **Calendar**.
+4. As the customer: on **My bookings**, use **Add to Google Calendar** and **Download receipt**.
+5. As the provider: mark the booking **completed** after it happens.
+
 **Test the email integration**
 1. Log in as the customer and book a service. Both inboxes get an email.
 2. Log in as the provider and confirm or decline the request. The customer gets an email.
@@ -114,6 +174,10 @@ To receive the test emails, register with addresses you can open. Gmail delivers
 4. Book a service as the customer. The provider sees the customer's picture on the Requests page.
 5. In your Cloudinary dashboard, open Media Library, then `bookandgo/avatars`, to see the uploaded images.
 
+**Test hiding and deactivation**
+1. As the provider, click **Hide Service** on the Overview page. The business disappears from the customer's search and its slots can no longer be booked.
+2. As the admin, deactivate a user. That user is sent to the "account deactivated" page on their next click and can no longer log in.
+
 **Check the database**
 ```bash
 npx prisma studio
@@ -125,6 +189,18 @@ Open the `User` and `Booking` tables to see the saved data.
 npm run build
 ```
 It should finish without errors.
+
+## Useful commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the dev server |
+| `npm run build` / `npm start` | Build and run the production version |
+| `npm run lint` | Run ESLint |
+| `npm run prisma:migrate` | Create and apply a migration (`prisma migrate dev`) |
+| `npm run prisma:generate` | Regenerate the Prisma client |
+| `npm run prisma:studio` | Open the database viewer |
+| `npx prisma db seed` | Create the admin account |
 
 ## Reset everything
 
