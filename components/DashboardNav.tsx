@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { SignOutButton } from "./SignOutButton";
+import { Avatar } from "./Avatar";
 import { Role } from "@prisma/client";
 
 const linksByRole: Record<Role, { href: string; label: string }[]> = {
   CUSTOMER: [
     { href: "/dashboard/customer", label: "Browse services" },
     { href: "/dashboard/customer/bookings", label: "My bookings" },
+    { href: "/dashboard/customer/profile", label: "My profile" },
   ],
-    PROVIDER: [
+  PROVIDER: [
     { href: "/dashboard/provider", label: "Overview" },
     { href: "/dashboard/provider/profile", label: "Business profile" },
     { href: "/dashboard/provider/services", label: "Prices" },
@@ -21,9 +23,11 @@ const linksByRole: Record<Role, { href: string; label: string }[]> = {
 export function DashboardNav({
   role,
   name,
+  image,
 }: {
   role: Role;
   name: string;
+  image?: string | null;
 }) {
   return (
     <header className="border-b border-ink/10 bg-white">
@@ -40,7 +44,8 @@ export function DashboardNav({
             ))}
           </nav>
         </div>
-        <div className="flex items-center gap-4 text-sm text-slate">
+        <div className="flex items-center gap-3 text-sm text-slate">
+          <Avatar src={image} name={name} size={32} />
           <span>{name}</span>
           <SignOutButton />
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
@@ -12,6 +13,7 @@ type ProfileResponse = {
 };
 
 export default function ProviderOverview() {
+  const router = useRouter();
   const [businessName, setBusinessName] = useState("");
   const [bio, setBio] = useState("");
   const [profileImage, setProfileImage] = useState<string | null>(null);
@@ -163,7 +165,7 @@ export default function ProviderOverview() {
     formData.append("image", file);
 
     try {
-      const res = await fetch("/api/provider/profile/image", {
+      const res = await fetch("/api/account/avatar", {
         method: "POST",
         body: formData,
       });
@@ -174,6 +176,7 @@ export default function ProviderOverview() {
       setProfileImage(data.profileImage);
       setImagePreview(null);
       setImageMessage("Profile image updated.");
+      router.refresh();
       if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (err) {
       setImageError(err instanceof Error ? err.message : "Could not upload image.");

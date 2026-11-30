@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Avatar } from "@/components/Avatar";
 
 type BookingStatus = "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED" | "COMPLETED";
 type BookingAction = Exclude<BookingStatus, "PENDING">;
@@ -11,7 +12,7 @@ type Booking = {
   date: string;
   time: string;
   service: { name: string; durationHours?: number | null };
-  customer: { name: string; email: string };
+  customer: { name: string; email: string; profileImage?: string | null };
 };
 type Filter = "ALL" | "PENDING" | "CONFIRMED" | "DONE";
 
@@ -219,9 +220,12 @@ export default function ProviderBookingsPage() {
                 {booking.service.durationHours === 1 ? "hour" : "hours"}
               </p>
             )}
-            <p className="mt-1 text-sm text-slate">
-              {booking.customer.name} · {booking.customer.email}
-            </p>
+            <div className="mt-2 flex items-center gap-2 text-sm text-slate">
+              <Avatar src={booking.customer.profileImage} name={booking.customer.name} size={28} />
+              <span>
+                {booking.customer.name} · {booking.customer.email}
+              </span>
+            </div>
             <p className="mt-1 text-sm text-slate">
               {new Date(booking.date).toLocaleDateString(undefined, { timeZone: "UTC" })} ·{" "}
               {new Date(booking.time).toLocaleTimeString([], {
