@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { BookingFileData } from "@/lib/calendarFile";
+import { CURRENCY } from "@/lib/constants";
 
 const clean = (s: string) => s.replace(/[^\x20-\x7E\u00A0-\u00FF]/g, "?");
 
@@ -75,7 +76,7 @@ export async function buildReceiptPdf(b: BookingFileData): Promise<Uint8Array> {
   page.drawLine({ start: { x: left, y }, end: { x: width - left, y }, thickness: 1, color: rgb(0.8, 0.82, 0.85) });
   y -= 30;
   page.drawText("Price", { x: left, y, size: 12, font: regular, color: grey });
-  page.drawText(`PHP ${b.price.toFixed(2)}`, { x: 170, y, size: 18, font: bold, color: green });
+  page.drawText(`${CURRENCY} ${b.price.toFixed(2)}`, { x: 170, y, size: 18, font: bold, color: green });
 
   // Footer
   page.drawText(

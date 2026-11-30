@@ -37,7 +37,6 @@ export const authOptions: AuthOptions = {
         }
 
         if (user.status === "DEACTIVATED") {
-          // Mirrors account_deactivated.php from the original app
           throw new Error("ACCOUNT_DEACTIVATED");
         }
 
