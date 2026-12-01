@@ -4,6 +4,7 @@ import { z } from "zod";
 import { sendBookingEmails } from "@/lib/bookingEmails";
 import { getActiveSession } from "@/lib/guard";
 import { prisma } from "@/lib/prisma";
+import { MAX_PENDING_PER_CUSTOMER, PENDING_TTL_HOURS } from "@/lib/constants";
 import {
   getAvailableHours,
   getNowInAppTz,
@@ -98,6 +99,22 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "You can't book a date in the past" }, { status: 400 });
   }
 
+    const livePending = await prisma.booking.count({
+    where: {
+      customerId: session.user.id,
+      status: "PENDING",
+      createdAt: { gt: new Date(Date.now() - PENDING_TTL_HOURS * 60 * 60 * 1000) },
+    },
+  });
+  if (livePending >= MAX_PENDING_PER_CUSTOMER) {
+    return NextResponse.json(
+      {
+        error: `You already have ${MAX_PENDING_PER_CUSTOMER} requests waiting for a reply. Wait for a response or cancel one first.`,
+      },
+      { status: 429 }
+    );
+  }
+
   // 3. The service must be visible, and its provider listed + ACTIVE
   const service = await prisma.service.findUnique({
     where: { id: serviceId },
@@ -122,13 +139,15 @@ export async function POST(req: Request) {
         const available = await getAvailableHours(serviceId, date, tx);
         if (!available.includes(time)) return null;
 
-        return tx.booking.create({
+          return tx.booking.create({
           data: {
             customerId: session.user.id,
             serviceId,
             date: new Date(`${date}T00:00:00.000Z`),
             time: new Date(`1970-01-01T${time}:00.000Z`),
             notes,
+            priceAtBooking: service.price,
+            durationHoursAtBooking: service.durationHours,
           },
         });
       },

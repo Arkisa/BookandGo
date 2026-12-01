@@ -46,7 +46,11 @@ export async function GET(req: Request) {
     where: {
       isVisible: true,
       // Hide services from providers who are unlisted or deactivated
-      provider: { isListed: true, status: "ACTIVE" },
+        provider: {
+        isListed: true,
+        status: "ACTIVE",
+        businessHours: { some: { isClosed: false } },
+      },
       ...(q && { name: { contains: q, mode: "insensitive" } }),
     },
     include: { provider: { select: { name: true, businessName: true } } },

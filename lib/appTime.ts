@@ -31,3 +31,10 @@ export function getNowInAppTz(): { dateStr: string; minutes: number } {
     minutes: Number(parts.hour) * 60 + Number(parts.minute),
   };
 }
+// Has this booking's start time already passed (in the app timezone)?
+export function hasStarted(date: Date, time: Date): boolean {
+  const now = getNowInAppTz();
+  const dateStr = date.toISOString().slice(0, 10);
+  const mins = time.getUTCHours() * 60 + time.getUTCMinutes();
+  return dateStr < now.dateStr || (dateStr === now.dateStr && mins <= now.minutes);
+}

@@ -4,7 +4,10 @@ import { getActiveSession } from "@/lib/guard";
 import { prisma } from "@/lib/prisma";
 import { getNowInAppTz } from "@/lib/availability";
 
+
 const HOUR_TIME_PATTERN = /^(?:[01]\d|2[0-3]):00$/;
+const END_TIME_PATTERN = /^(?:[01]\d|2[0-4]):00$/; // 24:00 = end of day
+const toTimeDate = (t: string) => new Date(`1970-01-01T${t === "24:00" ? "00:00" : t}:00Z`);
 
 function isValidDateKey(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -45,11 +48,11 @@ const createBlockedSchema = z.object({
   startTime: z.string().optional(),
   endTime: z.string().optional(),
 }).superRefine((blocked, ctx) => {
-  if (blocked.startTime !== undefined && !HOUR_TIME_PATTERN.test(blocked.startTime)) {
+    if (blocked.endTime !== undefined && !END_TIME_PATTERN.test(blocked.endTime)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      path: ["startTime"],
-      message: "Start time must be on the hour (00:00 to 23:00).",
+      path: ["endTime"],
+      message: "End time must be on the hour (01:00 to 24:00).",
     });
   }
   if (blocked.endTime !== undefined && !HOUR_TIME_PATTERN.test(blocked.endTime)) {
@@ -115,12 +118,40 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Date cannot be in the past." }, { status: 400 });
   }
 
+  const blockStart = startTime ? Number(startTime.slice(0, 2)) * 60 : 0;
+  const blockEnd = endTime ? Number(endTime.slice(0, 2)) * 60 : 24 * 60;
+  const liveBookings = await prisma.booking.findMany({
+    where: {
+      date: new Date(`${date}T00:00:00.000Z`),
+      status: { in: ["PENDING", "CONFIRMED"] },
+      service: { providerId: session.user.id },
+    },
+    select: {
+      time: true,
+      durationHoursAtBooking: true,
+      service: { select: { durationHours: true } },
+    },
+  });
+  const clashes = liveBookings.filter((b) => {
+    const s = b.time.getUTCHours() * 60 + b.time.getUTCMinutes();
+    const e = s + (b.durationHoursAtBooking ?? b.service.durationHours) * 60;
+    return s < blockEnd && blockStart < e;
+  });
+  if (clashes.length > 0) {
+    return NextResponse.json(
+      {
+        error: `${clashes.length} pending or confirmed booking(s) overlap this block. Cancel or decline them first.`,
+      },
+      { status: 409 }
+    );
+  }
+
   const blocked = await prisma.blockedTime.create({
     data: {
       providerId: session.user.id,
       date: new Date(`${date}T00:00:00.000Z`),
-      startTime: startTime ? new Date(`1970-01-01T${startTime}:00Z`) : null,
-      endTime: endTime ? new Date(`1970-01-01T${endTime}:00Z`) : null,
+      startTime: startTime ? toTimeDate(startTime) : null,
+      endTime: endTime ? toTimeDate(endTime) : null,
     },
   });
 

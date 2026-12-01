@@ -30,8 +30,8 @@ export async function getBookingForUser(
     time: booking.time,
     notes: booking.notes,
     serviceName: booking.service.name,
-    price: Number(booking.service.price),
-    durationHours: booking.service.durationHours,
+    price: Number(booking.priceAtBooking ?? booking.service.price),
+    durationHours: booking.durationHoursAtBooking ?? booking.service.durationHours,
     providerName: booking.service.provider.businessName || booking.service.provider.name,
     customerName: booking.customer.name,
   };
