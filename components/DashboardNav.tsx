@@ -12,7 +12,7 @@ const linksByRole: Record<Role, { href: string; label: string }[]> = {
   PROVIDER: [
     { href: "/dashboard/provider", label: "Overview" },
     { href: "/dashboard/provider/profile", label: "Business profile" },
-    { href: "/dashboard/provider/services", label: "Prices" },
+    { href: "/dashboard/provider/services", label: "Services" },
     { href: "/dashboard/provider/availability", label: "Availability" },
     { href: "/dashboard/provider/calendar", label: "Calendar" },
     { href: "/dashboard/provider/bookings", label: "Requests" },
