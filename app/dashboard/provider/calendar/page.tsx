@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getNowInAppTz } from "@/lib/appTime";
 
 type Booking = {
@@ -111,6 +111,8 @@ export default function ProviderCalendarPage() {
   const [anchorDay, setAnchorDay] = useState(todayKey);
   const [selectedMonthDay, setSelectedMonthDay] = useState<string | null>(null);
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [holidays, setHolidays] = useState<Record<string, string>>({});
+  const loadedYears = useRef<Set<number>>(new Set());
 
   useEffect(() => {
     let active = true;
@@ -162,6 +164,26 @@ export default function ProviderCalendarPage() {
 
   const weekStart = addDays(anchorDay, -weekdayFor(anchorDay));
   const weekDays = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
+    // Load public holidays (external API via our /api/holidays) for the years on screen
+  const neededYears = Array.from(
+    new Set([year, parseDateKey(weekStart).year, parseDateKey(weekDays[6]).year])
+  ).join(",");
+
+  useEffect(() => {
+    for (const y of neededYears.split(",").map(Number)) {
+      if (loadedYears.current.has(y)) continue;
+      loadedYears.current.add(y);
+      fetch(`/api/holidays?year=${y}`)
+        .then((res) => (res.ok ? res.json() : Promise.reject()))
+        .then((data: { holidays: { date: string; name: string }[] }) => {
+          setHolidays((prev) => ({
+            ...prev,
+            ...Object.fromEntries(data.holidays.map((h) => [h.date, h.name])),
+          }));
+        })
+        .catch(() => loadedYears.current.delete(y)); // allow a retry later
+    }
+  }, [neededYears]);
   const dayBookings = [...(bookingsByDay[anchorDay] ?? [])].sort((a, b) =>
     bookingTime(a).localeCompare(bookingTime(b))
   );
@@ -192,7 +214,9 @@ export default function ProviderCalendarPage() {
 
     return (
       <div className="mt-8">
-        <h2 className="font-serif text-lg text-ink">{formatLongDate(key)}</h2>
+        {holidays[key] && (
+          <p className="mt-1 text-sm text-red-700">Public holiday: {holidays[key]}</p>
+        )}
         {!loading && !loadError && dayBookingsForKey.length === 0 && (
           <p className="mt-2 text-sm text-slate">Nothing booked this day.</p>
         )}
@@ -227,7 +251,11 @@ export default function ProviderCalendarPage() {
             {weekDays.map((key, index) => (
               <div key={key} className="border-l border-ink/10 p-2">
                 <div>{WEEKDAY_SHORT_NAMES[index]}</div>
-                <div className="mt-1 font-medium text-ink">{formatShortDate(key)}</div>
+                {holidays[key] && (
+                  <div className="mt-1 truncate text-[10px] text-red-700" title={holidays[key]}>
+                    {holidays[key]}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -245,7 +273,10 @@ export default function ProviderCalendarPage() {
                       .filter((booking) => booking.time.slice(11, 13) === hourText)
                       .sort((a, b) => bookingTime(a).localeCompare(bookingTime(b)));
                     return (
-                      <div key={key} className="space-y-1 border-l border-ink/10 p-1">
+                      <div
+                        key={key}
+                        className={`space-y-1 border-l border-ink/10 p-1 ${holidays[key] ? "bg-red-50/60" : ""}`}
+                      >
                         {hourBookings.map((booking) => (
                           <button
                             key={booking.id}
@@ -331,6 +362,10 @@ export default function ProviderCalendarPage() {
           <span className="h-3 w-3 rounded-sm bg-forest/40" />
           Confirmed
         </span>
+        <span className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-sm bg-red-200" />
+          Public holiday
+        </span>
       </div>
 
       {loading && <p className="mt-6 text-sm text-slate">Loading bookings...</p>}
@@ -348,7 +383,8 @@ export default function ProviderCalendarPage() {
               if (day === null) return <div key={`empty-${index}`} />;
               const key = formatDateKey(year, month, day);
               const dayBookingsForKey = bookingsByDay[key] ?? [];
-              const isSelected = selectedMonthDay === key;
+                            const isSelected = selectedMonthDay === key;
+              const holidayName = holidays[key];
               return (
                 <button
                   key={key}
@@ -357,10 +393,20 @@ export default function ProviderCalendarPage() {
                   className={`aspect-square rounded-sm border p-1 text-left text-xs ${
                     isSelected
                       ? "border-forest bg-forest text-paper"
-                      : "border-ink/15 bg-white text-ink hover:border-forest"
+                      : holidayName
+                        ? "border-red-200 bg-red-50 text-ink hover:border-forest"
+                        : "border-ink/15 bg-white text-ink hover:border-forest"
                   }`}
                 >
                   <div>{day}</div>
+                  {holidayName && (
+                    <div
+                      title={holidayName}
+                      className={`truncate text-[10px] ${isSelected ? "text-paper" : "text-red-700"}`}
+                    >
+                      {holidayName}
+                    </div>
+                  )}
                   {dayBookingsForKey.length > 0 && (
                     <div className={`mt-1 text-[10px] ${isSelected ? "text-paper" : "text-forest"}`}>
                       {dayBookingsForKey.length} booking{dayBookingsForKey.length === 1 ? "" : "s"}
@@ -386,8 +432,11 @@ export default function ProviderCalendarPage() {
         </>
       )}
 
-      {view === "DAY" && (
+            {view === "DAY" && (
         <>
+          {holidays[anchorDay] && (
+            <p className="mt-6 text-sm text-red-700">Public holiday: {holidays[anchorDay]}</p>
+          )}
           {!loading && !loadError && dayBookings.length === 0 && (
             <p className="mt-6 text-sm text-slate">No bookings on this day.</p>
           )}

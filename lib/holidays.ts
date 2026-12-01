@@ -5,7 +5,7 @@ const COUNTRY = process.env.HOLIDAY_COUNTRY || "PH";
 const CACHE_MS = 24 * 60 * 60 * 1000;
 const cache = new Map<number, { at: number; data: Holiday[] }>();
 
-async function getHolidaysForYear(year: number): Promise<Holiday[]> {
+export async function getHolidaysForYear(year: number): Promise<Holiday[]> {
   const cached = cache.get(year);
   if (cached && Date.now() - cached.at < CACHE_MS) return cached.data;
 
