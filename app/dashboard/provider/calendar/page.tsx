@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getNowInAppTz } from "@/lib/appTime";
+import { useAutoRefresh } from "@/lib/useAutoRefresh";
 
 type Booking = {
   id: string;
@@ -111,7 +112,7 @@ export default function ProviderCalendarPage() {
   const [anchorDay, setAnchorDay] = useState(todayKey);
   const [selectedMonthDay, setSelectedMonthDay] = useState<string | null>(null);
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
-  const [holidays, setHolidays] = useState<Record<string, string>>({});
+  const [refreshKey, setRefreshKey] = useState(0);
   const loadedYears = useRef<Set<number>>(new Set());
 
   useEffect(() => {
@@ -129,7 +130,10 @@ export default function ProviderCalendarPage() {
           );
         }
         if (!Array.isArray(data)) throw new Error("Could not load bookings.");
-        if (active) setBookings(data.filter(isDisplayedBooking));
+        if (active) {
+          setBookings(data.filter(isDisplayedBooking));
+          setLoadError("");
+        }
       } catch (err) {
         if (active) {
           setLoadError(err instanceof Error ? err.message : "Could not load bookings.");
@@ -139,11 +143,13 @@ export default function ProviderCalendarPage() {
       }
     }
 
-    loadBookings();
+  loadBookings();
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshKey]);
+
+  useAutoRefresh(() => setRefreshKey((k) => k + 1));
 
   const bookingsByDay = useMemo(() => {
     const map: Record<string, Booking[]> = {};

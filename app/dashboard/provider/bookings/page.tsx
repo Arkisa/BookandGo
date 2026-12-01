@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { useAutoRefresh } from "@/lib/useAutoRefresh";
 
 type BookingStatus = "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED" | "COMPLETED";
 type BookingAction = Exclude<BookingStatus, "PENDING">;
@@ -91,6 +92,10 @@ export default function ProviderBookingsPage() {
       active = false;
     };
   }, []);
+  
+  useAutoRefresh(() => {
+    refresh().catch(() => {});
+  });
 
   async function setStatus(id: string, status: BookingAction) {
     if (status === "DECLINED" && !window.confirm("Decline this booking request?")) return;
