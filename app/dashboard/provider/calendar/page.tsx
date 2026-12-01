@@ -114,6 +114,7 @@ export default function ProviderCalendarPage() {
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const loadedYears = useRef<Set<number>>(new Set());
+  const [holidays, setHolidays] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;

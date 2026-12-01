@@ -21,7 +21,7 @@ const statusColor: Record<string, string> = {
 };
 
 const downloadButton =
-  "rounded-sm border border-ink/20 bg-white px-3 py-1.5 text-sm text-ink hover:border-forest";
+  "rounded-sm border border-ink/20 bg-white px-3 py-1.5 text-sm text-ink hover:border-forest hover:-translate-y-0.5";
 
 export default function CustomerBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -55,18 +55,27 @@ export default function CustomerBookingsPage() {
     <main className="mx-auto max-w-3xl px-6 py-12">
       <h1 className="font-serif text-3xl text-ink">Your bookings</h1>
 
-      {loading && <p className="mt-6 text-sm text-slate">Loading...</p>}
-      {error && <p className="mt-6 text-sm text-stamp">{error}</p>}
+      {loading && <p className="mt-6 animate-pulse text-sm text-slate">Loading...</p>}
+      {error && <p className="mt-6 animate-fade-in text-sm text-stamp">{error}</p>}
       {!loading && !error && bookings.length === 0 && (
-        <p className="mt-6 text-sm text-slate">You haven't booked anything yet.</p>
+        <p className="mt-6 animate-fade-in text-sm text-slate">You haven't booked anything yet.</p>
       )}
 
       <div className="mt-6 space-y-3">
-        {bookings.map((b) => (
-          <div key={b.id} className="rounded-sm border border-ink/15 bg-white p-4">
+        {bookings.map((b, i) => (
+          <div
+            key={b.id}
+            style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}
+            className="animate-fade-up rounded-sm border border-ink/15 bg-white p-4"
+          >
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-lg text-ink">{b.service.name}</h2>
-              <span className={`text-sm font-medium ${statusColor[b.status]}`}>{b.status}</span>
+              <span
+                key={b.status}
+                className={`animate-fade-in text-sm font-medium ${statusColor[b.status]}`}
+              >
+                {b.status}
+              </span>
             </div>
             <p className="mt-1 text-sm text-slate">
               with {b.service.provider.businessName || b.service.provider.name}

@@ -48,15 +48,16 @@ export default function CustomerDashboard() {
       />
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        {loading && <p className="text-sm text-slate">Loading...</p>}
+        {loading && <p className="animate-pulse text-sm text-slate">Loading...</p>}
         {!loading && providers.length === 0 && (
-          <p className="text-sm text-slate">No businesses found.</p>
+          <p className="animate-fade-in text-sm text-slate">No businesses found.</p>
         )}
-        {providers.map((provider) => (
+        {providers.map((provider, i) => (
           <Link
             key={provider.id}
             href={`/dashboard/customer/providers/${provider.id}`}
-            className="flex gap-4 rounded-sm border border-ink/15 bg-white p-5 hover:border-forest"
+            style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}
+            className="flex animate-fade-up gap-4 rounded-sm border border-ink/15 bg-white p-5 transition duration-200 hover:-translate-y-0.5 hover:border-forest hover:shadow-[4px_4px_0_0_rgba(31,61,52,0.12)]"
           >
             <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border border-ink/15 bg-paper">
               {provider.profileImage ? (

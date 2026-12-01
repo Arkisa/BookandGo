@@ -39,7 +39,7 @@ export default function HomePage() {
       </header>
 
       <section className="mx-auto grid max-w-5xl gap-12 px-6 py-20 md:grid-cols-[1.1fr_0.9fr] md:items-center">
-        <div>
+        <div className="animate-fade-up">
           <h1 className="max-w-md font-serif text-5xl leading-[1.1] text-ink">
             Every appointment, kept in one open book.
           </h1>
@@ -51,7 +51,7 @@ export default function HomePage() {
           <div className="mt-8 flex flex-wrap gap-4">
             <Link
               href="/register?role=customer"
-              className="rounded-sm bg-forest px-5 py-2.5 text-sm text-paper hover:bg-forestDark"
+              className="rounded-sm bg-forest px-5 py-2.5 text-sm text-paper hover:-translate-y-0.5 hover:bg-forestDark"
             >
               Find a provider
             </Link>
@@ -64,25 +64,27 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="relative mx-auto w-full max-w-xs rotate-1 border border-ink/15 bg-white p-6 shadow-[6px_6px_0_0_rgba(31,61,52,0.15)]">
-          <p className="font-serif text-sm text-slate">Booking slip</p>
-          <div className="mt-4 space-y-3 text-sm text-ink">
-            <div className="flex justify-between border-b border-dashed border-ink/15 pb-2">
-              <span className="text-slate">Service</span>
-              <span>Home consultation</span>
+        <div className="animate-fade-up [animation-delay:200ms]">
+          <div className="relative mx-auto w-full max-w-xs rotate-1 border border-ink/15 bg-white p-6 shadow-[6px_6px_0_0_rgba(31,61,52,0.15)] transition-transform duration-300 hover:-translate-y-1 hover:rotate-0">
+            <p className="font-serif text-sm text-slate">Booking slip</p>
+            <div className="mt-4 space-y-3 text-sm text-ink">
+              <div className="flex justify-between border-b border-dashed border-ink/15 pb-2">
+                <span className="text-slate">Service</span>
+                <span>Home consultation</span>
+              </div>
+              <div className="flex justify-between border-b border-dashed border-ink/15 pb-2">
+                <span className="text-slate">Date</span>
+                <span>Thu, Sep 10</span>
+              </div>
+              <div className="flex justify-between border-b border-dashed border-ink/15 pb-2">
+                <span className="text-slate">Time</span>
+                <span>2:30 PM</span>
+              </div>
             </div>
-            <div className="flex justify-between border-b border-dashed border-ink/15 pb-2">
-              <span className="text-slate">Date</span>
-              <span>Thu, Sep 10</span>
-            </div>
-            <div className="flex justify-between border-b border-dashed border-ink/15 pb-2">
-              <span className="text-slate">Time</span>
-              <span>2:30 PM</span>
-            </div>
+            <span className="absolute -right-3 -top-3 animate-stamp rounded-sm border-2 border-stamp px-3 py-1 text-xs font-semibold uppercase tracking-wide text-stamp">
+              Confirmed
+            </span>
           </div>
-          <span className="absolute -right-3 -top-3 -rotate-12 rounded-sm border-2 border-stamp px-3 py-1 text-xs font-semibold uppercase tracking-wide text-stamp">
-            Confirmed
-          </span>
         </div>
       </section>
 
@@ -93,7 +95,10 @@ export default function HomePage() {
           </h2>
           <div className="mt-12 grid gap-10 md:grid-cols-3">
             {steps.map((step) => (
-              <div key={step.number}>
+              <div
+                key={step.number}
+                className="-m-4 rounded-sm p-4 transition duration-300 hover:-translate-y-1 hover:bg-paper"
+              >
                 <span className="font-serif text-sm text-stamp">
                   {step.number}
                 </span>
