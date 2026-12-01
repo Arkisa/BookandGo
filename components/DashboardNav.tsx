@@ -38,7 +38,11 @@ export function DashboardNav({
           </Link>
           <nav className="flex gap-5 text-sm text-slate">
             {linksByRole[role].map((link) => (
-              <Link key={link.href} href={link.href} className="hover:text-ink">
+              <Link
+                key={link.href}
+                href={link.href}
+                className="relative pb-0.5 hover:text-ink after:absolute after:bottom-0 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-forest after:transition-transform after:duration-300 hover:after:scale-x-100"
+              >
                 {link.label}
               </Link>
             ))}

@@ -10,3 +10,39 @@ html {
   outline: 2px solid #B23A2E;
   outline-offset: 2px;
 }
+
+/* Smooth hover/focus on everything interactive */
+button,
+a,
+input,
+textarea,
+select {
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s,
+    box-shadow 0.15s, opacity 0.15s, transform 0.15s;
+}
+
+/* Little press effect on buttons */
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* Soft focus ring on form fields */
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: #1F3D34;
+  box-shadow: 0 0 0 3px rgba(31, 61, 52, 0.12);
+  outline: none;
+}
+
+/* Respect "reduce motion" settings */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

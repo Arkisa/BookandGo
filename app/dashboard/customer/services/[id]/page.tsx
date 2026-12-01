@@ -99,7 +99,8 @@ export default function ServiceDetailsPage() {
       cancelled = true;
     };
   }, [service, date, refreshKey]);
-    // Check if the picked date is a public holiday
+
+  // Check if the picked date is a public holiday
   useEffect(() => {
     if (!date) return;
     let cancelled = false;
@@ -115,6 +116,7 @@ export default function ServiceDetailsPage() {
       cancelled = true;
     };
   }, [date]);
+
   async function handleBook() {
     setError("");
     if (!selectedTime) {
@@ -145,10 +147,10 @@ export default function ServiceDetailsPage() {
   }
 
   if (loadError) {
-    return <main className="mx-auto max-w-3xl px-6 py-12 text-stamp">{loadError}</main>;
+    return <main className="mx-auto max-w-3xl animate-fade-in px-6 py-12 text-stamp">{loadError}</main>;
   }
   if (!service) {
-    return <main className="mx-auto max-w-3xl px-6 py-12 text-slate">Loading...</main>;
+    return <main className="mx-auto max-w-3xl animate-pulse px-6 py-12 text-slate">Loading...</main>;
   }
 
   return (
@@ -174,24 +176,25 @@ export default function ServiceDetailsPage() {
         className="mt-3 rounded-sm border border-ink/20 px-3 py-2 text-sm"
       />
 
-      {loadingHours && <p className="mt-3 text-sm text-slate">Loading times...</p>}
-      {hoursError && <p className="mt-3 text-sm text-stamp">{hoursError}</p>}
+      {loadingHours && <p className="mt-3 animate-pulse text-sm text-slate">Loading times...</p>}
+      {hoursError && <p className="mt-3 animate-fade-in text-sm text-stamp">{hoursError}</p>}
       {holiday && (
-        <p className="mt-3 text-sm text-stamp">
+        <p className="mt-3 animate-fade-in text-sm text-stamp">
           {holiday} is a public holiday, so booking is closed on this date.
         </p>
       )}
       {!loadingHours && !hoursError && !holiday && hours.length === 0 && (
-        <p className="mt-3 text-sm text-slate">No open times this day. Try another date.</p>
+        <p className="mt-3 animate-fade-in text-sm text-slate">No open times this day. Try another date.</p>
       )}
       <div className="mt-3 grid gap-2 sm:grid-cols-4">
-        {hours.map((time) => (
+        {hours.map((time, i) => (
           <button
             key={time}
             onClick={() => setSelectedTime(time)}
-            className={`rounded-sm border px-3 py-2 text-sm ${
+            style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}
+            className={`animate-fade-up rounded-sm border px-3 py-2 text-sm ${
               selectedTime === time
-                ? "border-forest bg-forest text-paper"
+                ? "scale-[1.03] border-forest bg-forest text-paper"
                 : "border-ink/20 text-ink hover:border-forest"
             }`}
           >
@@ -213,13 +216,20 @@ export default function ServiceDetailsPage() {
       />
       <p className="text-right text-xs text-slate">{notes.length}/500</p>
 
-      {error && <p className="mt-3 text-sm text-stamp">{error}</p>}
+      {error && (
+        <p key={error} className="mt-3 animate-shake text-sm text-stamp">
+          {error}
+        </p>
+      )}
 
       <button
         onClick={handleBook}
         disabled={submitting}
-        className="mt-6 rounded-sm bg-forest px-5 py-2.5 text-sm text-paper hover:bg-forestDark disabled:opacity-60"
+        className="mt-6 inline-flex items-center gap-2 rounded-sm bg-forest px-5 py-2.5 text-sm text-paper hover:bg-forestDark disabled:opacity-60"
       >
+        {submitting && (
+          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-paper/40 border-t-paper" />
+        )}
         {submitting ? "Booking..." : "Request booking"}
       </button>
     </main>
