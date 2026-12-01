@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getNowInAppTz } from "@/lib/appTime";
 import { MIN_LEAD_MINUTES, PENDING_TTL_HOURS } from "@/lib/constants";
+import { getHoliday } from "@/lib/holidays";
 
 export { getNowInAppTz } from "@/lib/appTime";
 
@@ -45,6 +46,8 @@ export async function getAvailableHours(
 
   const now = getNowInAppTz();
   if (dateStr < now.dateStr) return [];
+  const holiday = await getHoliday(dateStr);
+  if (holiday) return [];
 
   const service = await db.service.findUnique({
     where: { id: serviceId },

@@ -40,6 +40,7 @@ export default function ServiceDetailsPage() {
   const [hours, setHours] = useState<string[]>([]);
   const [loadingHours, setLoadingHours] = useState(false);
   const [hoursError, setHoursError] = useState("");
+  const [holiday, setHoliday] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [selectedTime, setSelectedTime] = useState("");
   const [notes, setNotes] = useState("");
@@ -98,7 +99,22 @@ export default function ServiceDetailsPage() {
       cancelled = true;
     };
   }, [service, date, refreshKey]);
-
+    // Check if the picked date is a public holiday
+  useEffect(() => {
+    if (!date) return;
+    let cancelled = false;
+    fetch(`/api/holidays?date=${date}`)
+      .then((res) => (res.ok ? res.json() : { holiday: null }))
+      .then((data) => {
+        if (!cancelled) setHoliday(data.holiday ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setHoliday(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [date]);
   async function handleBook() {
     setError("");
     if (!selectedTime) {
@@ -160,7 +176,12 @@ export default function ServiceDetailsPage() {
 
       {loadingHours && <p className="mt-3 text-sm text-slate">Loading times...</p>}
       {hoursError && <p className="mt-3 text-sm text-stamp">{hoursError}</p>}
-      {!loadingHours && !hoursError && hours.length === 0 && (
+      {holiday && (
+        <p className="mt-3 text-sm text-stamp">
+          {holiday} is a public holiday, so booking is closed on this date.
+        </p>
+      )}
+      {!loadingHours && !hoursError && !holiday && hours.length === 0 && (
         <p className="mt-3 text-sm text-slate">No open times this day. Try another date.</p>
       )}
       <div className="mt-3 grid gap-2 sm:grid-cols-4">
