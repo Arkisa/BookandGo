@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useAutoRefresh } from "@/lib/useAutoRefresh";
 
 type Booking = { id: string; status: string };
 type ProfileResponse = {
@@ -23,6 +24,7 @@ export default function ProviderOverview() {
   const [loadError, setLoadError] = useState("");
   const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [pendingError, setPendingError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
@@ -80,6 +82,7 @@ export default function ProviderOverview() {
         if (!Array.isArray(data)) throw new Error("Could not load pending requests.");
         if (active) {
           setPendingCount(data.filter((booking) => booking.status === "PENDING").length);
+          setPendingError("");
         }
       } catch (err) {
         if (active) {
@@ -94,7 +97,10 @@ export default function ProviderOverview() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshKey]);
+
+  // Auto-refresh the pending count when a customer books, cancels, etc.
+  useAutoRefresh(() => setRefreshKey((k) => k + 1));
 
   useEffect(() => {
     if (!imagePreview) return;

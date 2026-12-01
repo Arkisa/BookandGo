@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAutoRefresh } from "@/lib/useAutoRefresh";
 
 type Booking = {
   id: string;
@@ -26,6 +27,7 @@ export default function CustomerBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     fetch("/api/bookings")
@@ -40,10 +42,14 @@ export default function CustomerBookingsPage() {
           return;
         }
         setBookings(data);
+        setError("");
       })
       .catch(() => setError("Couldn't load your bookings. Please try again."))
       .finally(() => setLoading(false));
-  }, []);
+  }, [refreshKey]);
+
+  // Auto-refresh when a provider confirms, declines, etc.
+  useAutoRefresh(() => setRefreshKey((k) => k + 1));
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-12">
