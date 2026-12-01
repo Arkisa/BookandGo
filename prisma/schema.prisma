@@ -1,5 +1,4 @@
-// Prisma schema for BookandGo
-// Run `npx prisma migrate dev` after editing
+// Prisma schema
 
 generator client {
   provider = "prisma-client-js"
@@ -31,22 +30,23 @@ enum BookingStatus {
 }
 
 model User {
-  id            String        @id @default(cuid())
-  name          String
-  email         String        @unique
-  passwordHash  String
-  role          Role          @default(CUSTOMER)
-  status        AccountStatus @default(PENDING_VERIFICATION)
-  createdAt     DateTime      @default(now())
-  firstName     String
-  lastName      String
-  age           Int?
-  isListed      Boolean       @default(true)
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  role         Role          @default(CUSTOMER)
+  status       AccountStatus @default(PENDING_VERIFICATION)
+  createdAt    DateTime      @default(now())
+  firstName    String
+  lastName     String
+  age          Int?
+  isListed     Boolean       @default(true)
 
   // Only used when role = PROVIDER
-  businessName String?
-  bio          String?
-  profileImage String?
+  businessName         String?
+  bio                  String?
+  profileImage         String?
+  singleBookingAtATime Boolean @default(false) // true = one booking at a time across ALL of this provider's services
 
   services      Service[]
   businessHours BusinessHours[]
@@ -55,15 +55,15 @@ model User {
 }
 
 model Service {
-  id          String   @id @default(cuid())
-  provider    User     @relation(fields: [providerId], references: [id], onDelete: Cascade)
-  providerId  String
-  name        String
-  description String?
-  price       Decimal  @db.Decimal(10, 2)
+  id            String   @id @default(cuid())
+  provider      User     @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  providerId    String
+  name          String
+  description   String?
+  price         Decimal  @db.Decimal(10, 2)
   durationHours Int      @default(1)
-  isVisible   Boolean  @default(true)
-  createdAt   DateTime @default(now())
+  isVisible     Boolean  @default(true)
+  createdAt     DateTime @default(now())
 
   bookings Booking[]
 
@@ -71,12 +71,13 @@ model Service {
 }
 
 // One row per weekday (0 = Sunday ... 6 = Saturday) per provider.
+// A closeTime of 00:00 means 24:00 (end of day).
 model BusinessHours {
-  id         String   @id @default(cuid())
-  provider   User     @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  id         String    @id @default(cuid())
+  provider   User      @relation(fields: [providerId], references: [id], onDelete: Cascade)
   providerId String
   dayOfWeek  Int
-  isClosed   Boolean  @default(true)
+  isClosed   Boolean   @default(true)
   openTime   DateTime? @db.Time
   closeTime  DateTime? @db.Time
 
@@ -85,6 +86,7 @@ model BusinessHours {
 
 // A specific date (or date + time range) the provider is NOT bookable,
 // even if it falls within their normal weekly hours.
+// An endTime of 00:00 means 24:00 (end of day).
 model BlockedTime {
   id         String    @id @default(cuid())
   provider   User      @relation(fields: [providerId], references: [id], onDelete: Cascade)
@@ -97,18 +99,21 @@ model BlockedTime {
 }
 
 model Booking {
-  id         String        @id @default(cuid())
-  customer   User          @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  customerId String
-  service    Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
-  serviceId  String
-  date       DateTime      @db.Date
-  time       DateTime      @db.Time
-  status     BookingStatus @default(PENDING)
-  notes      String?
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
+  id                     String        @id @default(cuid())
+  customer               User          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId             String
+  service                Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  serviceId              String
+  date                   DateTime      @db.Date
+  time                   DateTime      @db.Time
+  status                 BookingStatus @default(PENDING)
+  notes                  String?
+  priceAtBooking         Decimal?      @db.Decimal(10, 2) // snapshot, null on old rows
+  durationHoursAtBooking Int? // snapshot, null on old rows
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
 
   @@index([customerId])
   @@index([serviceId])
+  @@index([serviceId, date])
 }

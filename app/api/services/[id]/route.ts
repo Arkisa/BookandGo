@@ -134,3 +134,22 @@ export async function DELETE(
 
   return NextResponse.json({ success: true });
 }
+
+// GET /api/services/[id] -> one public, bookable service
+export async function GET(
+  _req: Request,
+  { params }: { params: { id: string } }
+) {
+  const service = await prisma.service.findFirst({
+    where: {
+      id: params.id,
+      isVisible: true,
+      provider: { isListed: true, status: "ACTIVE" },
+    },
+    include: { provider: { select: { name: true, businessName: true } } },
+  });
+  if (!service) {
+    return NextResponse.json({ error: "Service not found" }, { status: 404 });
+  }
+  return NextResponse.json({ ...service, price: service.price.toFixed(2) });
+}

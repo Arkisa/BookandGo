@@ -3,6 +3,8 @@ import { z } from "zod";
 import { getActiveSession } from "@/lib/guard";
 import { prisma } from "@/lib/prisma";
 import { sendBookingEmails } from "@/lib/bookingEmails";
+import { hasStarted } from "@/lib/appTime";
+import { PENDING_TTL_HOURS } from "@/lib/constants";
 
 // PENDING can never be a target: nobody moves a booking back to PENDING
 const statusSchema = z.object({
@@ -91,7 +93,39 @@ export async function PATCH(
       { status: 400 }
     );
   }
+    const started = hasStarted(booking.date, booking.time);
 
+  if (next === "CONFIRMED") {
+    if (started) {
+      return NextResponse.json(
+        { error: "This booking's start time has already passed. Decline it instead." },
+        { status: 400 }
+      );
+    }
+    const expired =
+      Date.now() > booking.createdAt.getTime() + PENDING_TTL_HOURS * 60 * 60 * 1000;
+    if (expired) {
+      return NextResponse.json(
+        { error: "This request expired and its slot may have been taken. Decline it and ask the customer to book again." },
+        { status: 409 }
+      );
+    }
+  }
+
+  if (next === "COMPLETED" && !started) {
+    return NextResponse.json(
+      { error: "You can't mark a booking completed before it starts." },
+      { status: 400 }
+    );
+  }
+
+  if (isOwningCustomer && next === "CANCELLED" && started) {
+    return NextResponse.json(
+      { error: "This booking has already started, so it can't be cancelled." },
+      { status: 400 }
+    );
+  }
+  
   // Only update if the status is still what we just checked, so two people
   // changing the same booking at once can't skip the rules.
   const result = await prisma.booking.updateMany({

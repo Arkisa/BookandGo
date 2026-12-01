@@ -11,6 +11,7 @@ export async function GET(req: Request) {
       status: "ACTIVE",
       isListed: true,
       services: { some: { isVisible: true } },
+      businessHours: { some: { isClosed: false } },
       ...(q && {
         OR: [
           { businessName: { contains: q, mode: "insensitive" } },

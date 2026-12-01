@@ -18,9 +18,19 @@ type BlockedTime = {
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, "0")}:00`);
+// Closing / end times: 01:00 up to 24:00 (end of day)
+const END_HOUR_OPTIONS = [...HOUR_OPTIONS.slice(1), "24:00"];
+
+// The API stores 24:00 as 00:00, so an end time of 00:00 means end of day
+function displayEndTime(value: string) {
+  const t = value.slice(11, 16);
+  return t === "00:00" ? "24:00" : t;
+}
 
 function todayKey() {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+  return new Date().toLocaleDateString("en-CA", {
+    timeZone: process.env.NEXT_PUBLIC_APP_TIMEZONE || "Asia/Manila",
+  });
 }
 
 async function getErrorMessage(res: Response, fallback: string) {
@@ -214,7 +224,7 @@ export default function AvailabilityPage() {
                 onChange={(e) => updateDay(day.dayOfWeek, { closeTime: e.target.value })}
                 className="rounded-sm border border-ink/20 px-2 py-1 text-sm disabled:opacity-40"
               >
-                {HOUR_OPTIONS.map((time) => <option key={time} value={time}>{time}</option>)}
+                {END_HOUR_OPTIONS.map((time) => <option key={time} value={time}>{time}</option>)}
               </select>
             </div>
           ))}
@@ -284,7 +294,7 @@ export default function AvailabilityPage() {
                 className="mt-1 rounded-sm border border-ink/20 px-3 py-2 text-sm"
               >
                 <option value="">Select time</option>
-                {HOUR_OPTIONS.map((time) => <option key={time} value={time}>{time}</option>)}
+                {END_HOUR_OPTIONS.map((time) => <option key={time} value={time}>{time}</option>)}
               </select>
             </div>
           </>
@@ -316,7 +326,7 @@ export default function AvailabilityPage() {
             <span>
               {entry.date.slice(0, 10)}
               {entry.startTime && entry.endTime
-                ? ` · ${entry.startTime.slice(11, 16)} – ${entry.endTime.slice(11, 16)}`
+                ? ` · ${entry.startTime.slice(11, 16)} – ${displayEndTime(entry.endTime)}`
                 : " · All day"}
             </span>
             <button

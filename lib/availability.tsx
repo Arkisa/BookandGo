@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getNowInAppTz } from "@/lib/appTime";
+import { MIN_LEAD_MINUTES, PENDING_TTL_HOURS } from "@/lib/constants";
 
 export { getNowInAppTz } from "@/lib/appTime";
 
@@ -21,6 +22,12 @@ function timeToMinutes(d: Date) {
   return d.getUTCHours() * 60 + d.getUTCMinutes();
 }
 
+// A stored END time of 00:00 means "24:00" (end of day)
+function endToMinutes(d: Date) {
+  const m = timeToMinutes(d);
+  return m === 0 ? 24 * 60 : m;
+}
+
 function minutesToLabel(mins: number) {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
@@ -29,14 +36,6 @@ function minutesToLabel(mins: number) {
 
 // ---------- Core availability logic ----------
 
-// Returns the bookable start times ("HH:MM") for ONE service on a date.
-// A start time is bookable only if:
-//  - the service is visible and its provider is listed + ACTIVE
-//  - the whole stay (start .. start + durationHours) is inside business hours
-//  - it does not overlap a blocked time
-//  - it does not overlap a PENDING/CONFIRMED booking of the SAME service
-//  - it is in the future (app timezone)
-// Pass `db` (a transaction client) to run the check inside prisma.$transaction.
 export async function getAvailableHours(
   serviceId: string,
   dateStr: string,
@@ -44,13 +43,16 @@ export async function getAvailableHours(
 ): Promise<string[]> {
   if (!isValidDateStr(dateStr)) return [];
 
-  // Past dates -> nothing
   const now = getNowInAppTz();
   if (dateStr < now.dateStr) return [];
 
   const service = await db.service.findUnique({
     where: { id: serviceId },
-    include: { provider: { select: { id: true, status: true, isListed: true } } },
+    include: {
+      provider: {
+        select: { id: true, status: true, isListed: true, singleBookingAtATime: true },
+      },
+    },
   });
   if (
     !service ||
@@ -66,42 +68,56 @@ export async function getAvailableHours(
   const date = new Date(`${dateStr}T00:00:00.000Z`);
   const dayOfWeek = date.getUTCDay();
 
-  // Business hours for that weekday
   const hours = await db.businessHours.findUnique({
     where: { providerId_dayOfWeek: { providerId, dayOfWeek } },
   });
   if (!hours || hours.isClosed || !hours.openTime || !hours.closeTime) return [];
 
   const openMinutes = timeToMinutes(hours.openTime);
-  const closeMinutes = timeToMinutes(hours.closeTime);
+  const closeMinutes = endToMinutes(hours.closeTime);
+  if (closeMinutes <= openMinutes) return [];
 
-  // Blocked times that day
   const blocked = await db.blockedTime.findMany({ where: { providerId, date } });
   const blockedRanges: Array<[number, number]> = [];
   for (const b of blocked) {
     if (!b.startTime || !b.endTime) return []; // whole day blocked
-    blockedRanges.push([timeToMinutes(b.startTime), timeToMinutes(b.endTime)]);
+    blockedRanges.push([timeToMinutes(b.startTime), endToMinutes(b.endTime)]);
   }
 
-  // Existing bookings of THIS service only (PC 1 and PC 2 are separate services)
+  // PENDING requests only block their slot until they expire.
+  // In "single booking at a time" mode, bookings of ANY of this provider's services block.
+  const pendingCutoff = new Date(Date.now() - PENDING_TTL_HOURS * 60 * 60 * 1000);
   const existing = await db.booking.findMany({
-    where: { serviceId, date, status: { in: ["PENDING", "CONFIRMED"] } },
-    select: { time: true },
+    where: {
+      date,
+      ...(service.provider.singleBookingAtATime
+        ? { service: { providerId } }
+        : { serviceId }),
+      OR: [
+        { status: "CONFIRMED" },
+        { status: "PENDING", createdAt: { gt: pendingCutoff } },
+      ],
+    },
+    select: {
+      time: true,
+      durationHoursAtBooking: true,
+      service: { select: { durationHours: true } },
+    },
   });
   const takenRanges: Array<[number, number]> = existing.map((b) => {
     const start = timeToMinutes(b.time);
-    return [start, start + durationMins];
+    const dur = Math.max(1, b.durationHoursAtBooking ?? b.service.durationHours) * 60;
+    return [start, start + dur];
   });
 
   const overlaps = (aStart: number, aEnd: number, [bStart, bEnd]: [number, number]) =>
     aStart < bEnd && bStart < aEnd;
 
   const available: string[] = [];
-  // Last start must leave room to finish by closing time
   for (let start = openMinutes; start + durationMins <= closeMinutes; start += 60) {
     const end = start + durationMins;
 
-    if (dateStr === now.dateStr && start <= now.minutes) continue; // already past
+    if (dateStr === now.dateStr && start < now.minutes + MIN_LEAD_MINUTES) continue;
     if (blockedRanges.some((r) => overlaps(start, end, r))) continue;
     if (takenRanges.some((r) => overlaps(start, end, r))) continue;
 
