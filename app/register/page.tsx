@@ -19,6 +19,11 @@ function RegisterForm() {
     const form = new FormData(e.currentTarget);
     const password = form.get("password") as string;
     const confirmPassword = form.get("confirmPassword") as string;
+    const ageValue = form.get("age");
+    const age =
+      typeof ageValue === "string" && ageValue.trim() !== ""
+        ? Number(ageValue)
+        : undefined;
 
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
@@ -35,6 +40,7 @@ function RegisterForm() {
         email: form.get("email"),
         password,
         role,
+        age,
       }),
     });
     setLoading(false);
@@ -96,6 +102,21 @@ function RegisterForm() {
             name="email"
             type="email"
             required
+            className="mt-1 w-full rounded-sm border border-ink/20 px-3 py-2 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="text-sm text-slate" htmlFor="age">
+            Age (optional)
+          </label>
+          <input
+            id="age"
+            name="age"
+            type="number"
+            min={13}
+            max={120}
+            step={1}
             className="mt-1 w-full rounded-sm border border-ink/20 px-3 py-2 text-sm"
           />
         </div>

@@ -16,6 +16,9 @@ export async function PATCH(
   if (!user) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
+  if (user.role === "ADMIN") {
+    return NextResponse.json({ error: "Admins cannot be deactivated" }, { status: 403 });
+  }
 
   const newStatus = user.status === "DEACTIVATED" ? "ACTIVE" : "DEACTIVATED";
   const updated = await prisma.user.update({

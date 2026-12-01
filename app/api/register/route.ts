@@ -9,7 +9,6 @@ const registerSchema = z.object({
   email: z.string().trim().email("Enter a valid email"),
   password: z.string().min(8, "Password must be at least 8 characters"),
   role: z.enum(["CUSTOMER", "PROVIDER"]),
-  // Optional for now; Member 1 makes it required once the form has an Age field
   age: z.number().int().min(13).max(120).optional(),
 });
 

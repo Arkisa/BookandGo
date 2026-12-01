@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { getNowInAppTz } from "@/lib/appTime";
 
 type Booking = {
   id: string;
@@ -43,8 +44,7 @@ function parseDateKey(key: string) {
 }
 
 function todayKey() {
-  const today = new Date();
-  return formatDateKey(today.getFullYear(), today.getMonth(), today.getDate());
+  return getNowInAppTz().dateStr;
 }
 
 function daysInMonth(year: number, month: number) {

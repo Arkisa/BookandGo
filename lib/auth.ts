@@ -17,7 +17,7 @@ export const authOptions: AuthOptions = {
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
-          throw new Error("Both email and password are required.");
+          throw new Error("Invalid email or password");
         }
 
         const user = await prisma.user.findUnique({
@@ -25,7 +25,7 @@ export const authOptions: AuthOptions = {
         });
 
         if (!user) {
-          throw new Error("No account found with this email.");
+          throw new Error("Invalid email or password");
         }
 
         const isValid = await bcrypt.compare(
@@ -33,11 +33,10 @@ export const authOptions: AuthOptions = {
           user.passwordHash
         );
         if (!isValid) {
-          throw new Error("Incorrect password.");
+          throw new Error("Invalid email or password");
         }
 
         if (user.status === "DEACTIVATED") {
-          // Mirrors account_deactivated.php from the original app
           throw new Error("ACCOUNT_DEACTIVATED");
         }
 

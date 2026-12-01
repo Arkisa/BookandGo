@@ -83,7 +83,7 @@ For confirmed bookings, the app redirects to a Google Calendar "new event" page 
 
 **4. PDF receipts**
 
-Confirmed and completed bookings can be downloaded as a PDF receipt (reference, status, service, provider, customer, date, time, duration, notes, and price in PHP). Only the customer or provider on that booking can download it.
+Confirmed and completed bookings can be downloaded as a PDF receipt (reference, status, service, provider, customer, date, time, duration, notes, and price in the configured currency). Only the customer or provider on that booking can download it.
 
 ## Project structure
 

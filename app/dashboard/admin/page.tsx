@@ -14,10 +14,21 @@ type User = {
 export default function AdminDashboard() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   async function refresh() {
-    const res = await fetch("/api/admin/users");
-    setUsers(await res.json());
+    setError("");
+    try {
+      const res = await fetch("/api/admin/users");
+      if (!res.ok) throw new Error("Could not load users.");
+
+      const data: User[] = await res.json();
+      if (!Array.isArray(data)) throw new Error("Could not load users.");
+      setUsers(data);
+    } catch {
+      setUsers([]);
+      setError("Could not load users.");
+    }
   }
 
   useEffect(() => {
@@ -25,8 +36,13 @@ export default function AdminDashboard() {
   }, []);
 
   async function toggleStatus(id: string) {
-    await fetch(`/api/admin/users/${id}/status`, { method: "PATCH" });
-    refresh();
+    try {
+      const res = await fetch(`/api/admin/users/${id}/status`, { method: "PATCH" });
+      if (!res.ok) throw new Error("Could not update user status.");
+      await refresh();
+    } catch {
+      setError("Could not update user status.");
+    }
   }
 
   return (
@@ -34,6 +50,7 @@ export default function AdminDashboard() {
       <h1 className="font-serif text-3xl text-ink">Users</h1>
 
       {loading && <p className="mt-6 text-sm text-slate">Loading...</p>}
+      {error && <p className="mt-6 text-sm text-stamp">{error}</p>}
 
       <div className="mt-6 overflow-hidden rounded-sm border border-ink/15 bg-white">
         <table className="w-full text-left text-sm">
@@ -58,9 +75,11 @@ export default function AdminDashboard() {
                   </span>
                 </td>
                 <td className="px-4 py-3">
-                  <button onClick={() => toggleStatus(u.id)} className="text-sm text-forest hover:underline">
-                    {u.status === "DEACTIVATED" ? "Reactivate" : "Deactivate"}
-                  </button>
+                  {u.role !== "ADMIN" && (
+                    <button onClick={() => toggleStatus(u.id)} className="text-sm text-forest hover:underline">
+                      {u.status === "DEACTIVATED" ? "Reactivate" : "Deactivate"}
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
