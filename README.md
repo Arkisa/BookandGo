@@ -31,8 +31,11 @@ A service-booking platform. Customers book time slots with service providers (fo
 - Get an email when a customer requests or cancels a booking
 
 ### Admin
-- View all non-admin users
-- Activate or deactivate accounts. A deactivated user is sent to an "account deactivated" page on their next click and can no longer log in.
+- **Dashboard stats:** number of active users, inactive (deactivated) users, visible services (listed providers), and hidden services (unlisted providers)
+- **User list:** first name, last name, email, age, role, and status of every non-admin user
+- **Activate or deactivate** a user (with a confirmation before deactivating). A deactivated user is sent to an "account deactivated" page on their next click and can no longer log in.
+- **Services list:** every provider with business name, email, biography, and whether they are visible to customers
+- Admin accounts cannot be deactivated, and an admin cannot change their own account
 
 ### Everyone
 - Profile picture shown in the top navigation (initials are shown if there is no picture)
@@ -151,15 +154,18 @@ Never commit your `.env` file, and never share its contents. If a key or passwor
 
 ## Deploy to a server
 
+**First time**
+
 1. Upload or clone the project, then create the `.env` on the server (set `NEXTAUTH_URL` to the public domain).
 2. Run:
    ```bash
    npm install
    npx prisma generate
-   npx prisma migrate deploy
+   npx prisma db push
    npx prisma db seed
    npm run build
    ```
+   Use `npx prisma migrate deploy` instead of `db push` only if the database was created with migrations. If it fails with error `P3005`, the database already has tables, so use `db push`.
 3. Start the app on your assigned port. Next uses port 3000 by default, which may already be taken on a shared server:
    ```bash
    npx next start -p 20347
@@ -175,10 +181,43 @@ Never commit your `.env` file, and never share its contents. If a key or passwor
    pm2 save
    ```
 
-**After the first deploy**
-- Seeding or changing data in the database does **not** need a restart.
-- Changing `.env`: run `pm2 restart bookandgo --update-env`.
-- Changing code: run `npm run build`, then `pm2 restart bookandgo`.
+**Updating a deployed site**
+
+On your own computer, commit and push:
+```bash
+git add .
+git commit -m "describe your change"
+git push
+```
+
+Then on the server:
+```bash
+cd ~/bookandgo.dcism.org
+git pull
+npm install
+npx prisma generate
+npm run build
+pm2 restart bookandgo --update-env
+```
+
+Also run `npx prisma db push` if you changed `prisma/schema.prisma`.
+
+If the server folder is not a git repo yet (`fatal: not a git repository`), connect it once:
+```bash
+cd ~/bookandgo.dcism.org
+git init
+git branch -M main
+git remote add origin https://github.com/Arkisa/BookandGo.git
+git fetch origin
+git reset --hard origin/main
+git branch --set-upstream-to=origin/main main
+```
+This keeps `.env` and `node_modules`. Check the start script afterwards, because the pull can bring back plain `next start`.
+
+**What needs a restart**
+- Seeding or changing data in the database: nothing to restart.
+- Changing `.env`: `pm2 restart bookandgo --update-env`.
+- Changing code: `npm run build`, then `pm2 restart bookandgo`.
 
 **If the site stops working**
 - `pm2 list` shows whether the app is `online`. If the list is empty, the server restarted. Start it again with the PM2 command above.
@@ -230,9 +269,11 @@ Use a normal browser window for one account and a private window for another, so
 2. Change the first or last name and click **Save name**.
 3. The name in the top navigation updates. New booking emails and receipts use the new name.
 
-**Test hiding and deactivation**
-1. As the provider, click **Hide Service** on the Overview page. The business disappears from the customer's search and its slots can no longer be booked.
-2. As the admin, deactivate a user. That user is sent to the "account deactivated" page on their next click and can no longer log in.
+**Test the admin dashboard**
+1. Log in as the admin. The stats cards show active users, inactive users, visible services, and hidden services.
+2. In the user list, click **Deactivate** on a customer and confirm. The stats update. That user is sent to the "account deactivated" page on their next click and can no longer log in.
+3. Click **Activate** to restore the user.
+4. As a provider, click **Hide Service** on the Overview page. The Services list on the admin page shows that provider as not visible, and the business disappears from the customer's search.
 
 **Check the database**
 ```bash
@@ -259,7 +300,7 @@ For the full list of test cases, see the "BookandGo Test Cases" document.
 | `npm run prisma:generate` | Regenerate the Prisma client |
 | `npm run prisma:studio` | Open the database viewer |
 | `npx prisma db seed` | Create the demo accounts |
-| `npx prisma migrate deploy` | Apply existing migrations (use this on a server) |
+| `npx prisma db push` | Sync the database to `schema.prisma` (use on a server) |
 
 ## Reset everything
 
