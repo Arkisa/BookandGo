@@ -1,55 +1,66 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAutoRefresh } from "@/lib/useAutoRefresh";
+import { CURRENCY } from "@/lib/constants";
 
 type Booking = { id: string; status: string };
-type ProfileResponse = {
+
+type Profile = {
+  name: string;
   businessName: string | null;
   bio: string | null;
   profileImage: string | null;
   isListed: boolean;
 };
 
+type Service = {
+  id: string;
+  name: string;
+  description: string | null;
+  price: string;
+  durationHours: number | string;
+  isVisible: boolean;
+};
+
 export default function ProviderOverview() {
-  const router = useRouter();
-  const [businessName, setBusinessName] = useState("");
-  const [bio, setBio] = useState("");
-  const [profileImage, setProfileImage] = useState<string | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [isListed, setIsListed] = useState(true);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [sort, setSort] = useState<"asc" | "desc">("asc");
   const [pendingCount, setPendingCount] = useState<number | null>(null);
-  const [pendingError, setPendingError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState("");
-  const [listingBusy, setListingBusy] = useState(false);
-  const [listingMessage, setListingMessage] = useState("");
-  const [listingError, setListingError] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const [imageError, setImageError] = useState("");
-  const [imageMessage, setImageMessage] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let active = true;
 
-    async function loadProfile() {
+    async function load() {
       try {
-        const res = await fetch("/api/provider/profile");
-        const data = (await res.json()) as ProfileResponse & { error?: string };
-        if (!res.ok) throw new Error(data.error ?? "Could not load your profile.");
-        if (!active) return;
+        const [profileRes, servicesRes, bookingsRes] = await Promise.all([
+          fetch("/api/provider/profile"),
+          fetch("/api/services?mine=true"),
+          fetch("/api/bookings"),
+        ]);
 
-        setBusinessName(data.businessName ?? "");
-        setBio(data.bio ?? "");
-        setProfileImage(data.profileImage ?? null);
-        setIsListed(data.isListed);
+        const profileData = await profileRes.json();
+        if (!profileRes.ok) throw new Error(profileData.error ?? "Could not load your profile.");
+
+        const servicesData = await servicesRes.json();
+        if (!servicesRes.ok) throw new Error(servicesData.error ?? "Could not load your services.");
+
+        const bookingsData = await bookingsRes.json();
+
+        if (!active) return;
+        setProfile(profileData);
+        setServices(servicesData);
+        if (Array.isArray(bookingsData)) {
+          setPendingCount(
+            (bookingsData as Booking[]).filter((b) => b.status === "PENDING").length
+          );
+        }
+        setLoadError("");
       } catch (err) {
         if (active) {
           setLoadError(err instanceof Error ? err.message : "Could not load your profile.");
@@ -59,260 +70,158 @@ export default function ProviderOverview() {
       }
     }
 
-    loadProfile();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadPendingBookings() {
-      try {
-        const res = await fetch("/api/bookings");
-        const data = (await res.json()) as Booking[] | { error?: string };
-        if (!res.ok) {
-          throw new Error(
-            !Array.isArray(data) && data.error
-              ? data.error
-              : "Could not load pending requests."
-          );
-        }
-        if (!Array.isArray(data)) throw new Error("Could not load pending requests.");
-        if (active) {
-          setPendingCount(data.filter((booking) => booking.status === "PENDING").length);
-          setPendingError("");
-        }
-      } catch (err) {
-        if (active) {
-          setPendingError(
-            err instanceof Error ? err.message : "Could not load pending requests."
-          );
-        }
-      }
-    }
-
-    loadPendingBookings();
+    load();
     return () => {
       active = false;
     };
   }, [refreshKey]);
 
-  // Auto-refresh the pending count when a customer books, cancels, etc.
   useAutoRefresh(() => setRefreshKey((k) => k + 1));
 
-  useEffect(() => {
-    if (!imagePreview) return;
-    return () => URL.revokeObjectURL(imagePreview);
-  }, [imagePreview]);
+  const visibleServices = useMemo(() => {
+    const list = services.filter((s) => s.isVisible);
+    return list.sort((a, b) =>
+      sort === "asc"
+        ? Number(a.price) - Number(b.price)
+        : Number(b.price) - Number(a.price)
+    );
+  }, [services, sort]);
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    setSaved(false);
-    setSaving(true);
-
-    try {
-      const res = await fetch("/api/provider/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ businessName, bio }),
-      });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Could not save changes.");
-      setSaved(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save changes.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleListingChange() {
-    const nextIsListed = !isListed;
-    setListingError("");
-    setListingMessage("");
-    setListingBusy(true);
-
-    try {
-      const res = await fetch("/api/provider/listing", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isListed: nextIsListed }),
-      });
-      const data = (await res.json()) as { isListed?: unknown; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Could not update service visibility.");
-      if (typeof data.isListed !== "boolean") {
-        throw new Error("The server returned an invalid visibility setting.");
-      }
-
-      setIsListed(data.isListed);
-      setListingMessage(data.isListed ? "Your business is now visible." : "Your business is hidden.");
-    } catch (err) {
-      setListingError(
-        err instanceof Error ? err.message : "Could not update service visibility."
-      );
-    } finally {
-      setListingBusy(false);
-    }
-  }
-
-  async function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setImageError("");
-    setImageMessage("");
-    setImagePreview(URL.createObjectURL(file));
-    setUploading(true);
-
-    const formData = new FormData();
-    formData.append("image", file);
-
-    try {
-      const res = await fetch("/api/account/avatar", {
-        method: "POST",
-        body: formData,
-      });
-      const data = (await res.json()) as { profileImage?: string; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Could not upload image.");
-      if (!data.profileImage) throw new Error("The server did not return the uploaded image.");
-
-      setProfileImage(data.profileImage);
-      setImagePreview(null);
-      setImageMessage("Profile image updated.");
-      router.refresh();
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    } catch (err) {
-      setImageError(err instanceof Error ? err.message : "Could not upload image.");
-    } finally {
-      setUploading(false);
-    }
-  }
+  const hiddenCount = services.length - services.filter((s) => s.isVisible).length;
 
   if (loading) {
-    return <main className="mx-auto max-w-2xl px-6 py-12 text-slate">Loading your profile...</main>;
+    return (
+      <main className="mx-auto max-w-3xl animate-pulse px-6 py-12 text-slate">
+        Loading...
+      </main>
+    );
   }
 
-  if (loadError) {
+  if (loadError || !profile) {
     return (
-      <main className="mx-auto max-w-2xl px-6 py-12">
-        <p className="text-sm text-stamp">{loadError}</p>
+      <main className="mx-auto max-w-3xl px-6 py-12">
+        <p className="animate-fade-in text-sm text-stamp">
+          {loadError || "Could not load your profile."}
+        </p>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-12">
-      <h1 className="font-serif text-3xl text-ink">Manage Appearance</h1>
-      <p className="mt-2 text-slate">
-        This is what customers see before they book with you.
-      </p>
-
-      <div className="mt-8">
-        <button
-          type="button"
-          onClick={handleListingChange}
-          disabled={listingBusy}
-          className="rounded-sm border border-ink/20 bg-white px-4 py-2 text-sm text-ink hover:border-forest disabled:opacity-60"
+    <main className="mx-auto max-w-3xl px-6 py-12">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-2xl text-ink">Overview</h1>
+          <p className="mt-1 text-sm text-slate">
+            Preview of your business in the customers POV
+          </p>
+        </div>
+        <Link
+          href="/dashboard/provider/bookings"
+          className="text-sm text-slate hover:text-forest"
         >
-          {listingBusy ? "Updating..." : isListed ? "Hide Service" : "Show Service"}
-        </button>
-        {listingError && <p className="mt-2 text-sm text-stamp">{listingError}</p>}
-        {listingMessage && <p className="mt-2 text-sm text-forest">{listingMessage}</p>}
+          {pendingCount !== null
+            ? `${pendingCount} pending request${pendingCount === 1 ? "" : "s"}`
+            : "View your bookings"}
+        </Link>
       </div>
 
-      <form
-        onSubmit={handleSave}
-        className="mt-6 space-y-4 rounded-sm border border-ink/15 bg-white p-5"
-      >
-        <div>
-          <label className="text-sm text-slate" htmlFor="businessName">
-            Service Name
-          </label>
-          <input
-            id="businessName"
-            value={businessName}
-            onChange={(e) => setBusinessName(e.target.value)}
-            required
-            className="mt-1 w-full rounded-sm border border-ink/20 px-3 py-2 text-sm"
-          />
+      {!profile.isListed && (
+        <div className="mt-6 animate-fade-in rounded-sm border border-stamp/40 bg-white p-4 text-sm text-stamp">
+          Your business is currently hidden, so customers can&apos;t see this page.
+          You can turn it back on in{" "}
+          <Link href="/dashboard/provider/profile" className="underline">
+            Business profile
+          </Link>
+          .
         </div>
+      )}
 
-        <div>
-          <label className="text-sm text-slate" htmlFor="bio">
-            Biography
-          </label>
-          <textarea
-            id="bio"
-            value={bio}
-            onChange={(e) => setBio(e.target.value)}
-            rows={4}
-            placeholder="What you offer, your experience, what makes you different..."
-            className="mt-1 w-full rounded-sm border border-ink/20 px-3 py-2 text-sm"
-          />
-        </div>
+      <div className="mt-6 animate-fade-up rounded-sm border border-dashed border-ink/25 p-6">
+        <p className="mb-6 text-xs uppercase tracking-wide text-slate">
+          Customer view preview
+        </p>
 
-        <div>
-          <label className="text-sm text-slate" htmlFor="profileImage">
-            Profile Image
-          </label>
-          <div className="mt-2 flex items-center gap-5">
-            <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border border-ink/15 bg-paper">
-              {imagePreview || profileImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={imagePreview ?? profileImage ?? ""}
-                  alt="Business profile preview"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-xs text-slate">
-                  No photo
-                </div>
-              )}
-            </div>
-            <div>
-              <input
-                id="profileImage"
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleImageChange}
-                disabled={uploading}
-                className="text-sm text-slate"
+        <div className="flex items-center gap-5">
+          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border border-ink/15 bg-paper">
+            {profile.profileImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={profile.profileImage}
+                alt={profile.businessName ?? profile.name}
+                className="h-full w-full animate-fade-in object-cover"
               />
-              <p className="mt-1 text-xs text-slate">JPG, PNG, or WEBP. Max 5MB.</p>
-              {uploading && <p className="mt-1 text-xs text-slate">Uploading image...</p>}
-              {imageError && <p className="mt-1 text-sm text-stamp">{imageError}</p>}
-              {imageMessage && <p className="mt-1 text-sm text-forest">{imageMessage}</p>}
-            </div>
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-xs text-slate">
+                No photo
+              </div>
+            )}
+          </div>
+          <div>
+            <h2 className="font-serif text-3xl text-ink">
+              {profile.businessName || profile.name}
+            </h2>
+            {profile.bio ? (
+              <p className="mt-1 text-slate">{profile.bio}</p>
+            ) : (
+              <p className="mt-1 text-sm italic text-slate">No biography yet.</p>
+            )}
           </div>
         </div>
 
-        {error && <p className="text-sm text-stamp">{error}</p>}
-        {saved && <p className="text-sm text-forest">Details updated.</p>}
+        <div className="mt-10 flex items-center justify-between gap-4">
+          <h3 className="font-serif text-xl text-ink">Services</h3>
+          <label className="flex items-center gap-2 text-sm text-slate">
+            Sort by price:
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as "asc" | "desc")}
+              className="rounded-sm border border-ink/20 bg-white px-2 py-1 text-sm text-ink"
+            >
+              <option value="asc">Lowest to Highest</option>
+              <option value="desc">Highest to Lowest</option>
+            </select>
+          </label>
+        </div>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-sm bg-forest px-5 py-2 text-sm text-paper hover:bg-forestDark disabled:opacity-60"
-        >
-          {saving ? "Updating..." : "Update Details"}
-        </button>
-      </form>
+        {visibleServices.length === 0 && (
+          <p className="mt-2 animate-fade-in text-sm text-slate">
+            No services listed right now.
+          </p>
+        )}
 
-      <div className="mt-5 text-sm text-slate">
-        <Link href="/dashboard/provider/bookings" className="hover:text-forest">
-          {pendingCount !== null
-            ? `${pendingCount} pending request${pendingCount === 1 ? "" : "s"}`
-            : pendingError
-              ? "View your bookings"
-              : "Loading pending requests..."}
-        </Link>
-        {pendingError && <p className="mt-1 text-xs text-stamp">{pendingError}</p>}
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {visibleServices.map((service, i) => (
+            <div
+              key={service.id}
+              style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}
+              className="flex animate-fade-up flex-col rounded-sm border border-ink/15 bg-white p-5 transition duration-200 hover:-translate-y-0.5 hover:border-forest hover:shadow-[4px_4px_0_0_rgba(31,61,52,0.12)]"
+            >
+              <h4 className="font-serif text-lg text-ink">{service.name}</h4>
+              {service.description && (
+                <p className="mt-2 text-sm text-slate">{service.description}</p>
+              )}
+              <p className="mt-3 text-sm font-medium text-forest">
+                {CURRENCY} {Number(service.price).toFixed(2)}
+                <span className="ml-2 font-normal text-slate">
+                  · {service.durationHours}{" "}
+                  {Number(service.durationHours) === 1 ? "hour" : "hours"}
+                </span>
+              </p>
+              <span className="mt-4 inline-block self-start rounded-sm bg-forest px-4 py-2 text-sm text-white opacity-60">
+                Book
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
+
+      {hiddenCount > 0 && (
+        <p className="mt-3 animate-fade-in text-xs text-slate">
+          {hiddenCount} hidden service{hiddenCount === 1 ? "" : "s"} not shown to customers.
+        </p>
+      )}
+
     </main>
   );
 }
