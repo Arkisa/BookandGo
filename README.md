@@ -19,9 +19,10 @@ A service-booking platform. Customers book time slots with service providers (fo
 - Get email updates about their bookings
 
 ### Service provider
+- **Overview** shows a live preview of the business page exactly as customers see it (picture, business name, bio, and visible services with prices and durations), so you can check your changes. It also shows a warning when the business is hidden, how many services are hidden, and the number of pending requests.
 - Edit the business profile (business name, bio, picture) under **Business profile**
+- **Hide or show the whole business** from customer search with one button on the Business profile page
 - Manage offerings under **Services**: add, edit, hide, or delete services, each with a name, description, price, and a duration of 1 to 12 hours
-- **Hide or show the whole business** from customer search with one button on the Overview page
 - Optional **one booking at a time** setting: when on, a booking on any service blocks all of the provider's other services at the same time
 - Set weekly opening hours (on the hour) and block specific dates or time ranges under **Availability**
 - Confirm or decline booking requests under **Requests**, then mark confirmed bookings as completed or cancel them
@@ -252,15 +253,21 @@ Use a normal browser window for one account and a private window for another, so
 4. As the customer: on **My bookings**, use **Add to Google Calendar** and **Download receipt**, or click **Cancel booking** (you are asked to confirm first).
 5. As the provider: mark the booking **completed** after it happens.
 
+**Test the provider Overview preview**
+1. Log in as a provider and open **Business profile**. Change the business name or bio and click **Update Details**.
+2. Open **Overview**. The preview shows the new name and bio, the same way a customer sees them.
+3. On **Services**, hide a service. On **Overview**, it disappears from the preview and a note shows how many services are hidden.
+4. On **Business profile**, click **Hide Service**. **Overview** now shows a warning that customers can't see the business.
+
 **Test the email integration**
 1. Log in as the customer and book a service. Both inboxes get an email.
 2. Log in as the provider and confirm or decline the request. The customer gets an email.
 3. The server log prints `[mail] sent to ...` for every email.
 
 **Test the Cloudinary integration**
-1. Log in as a provider and upload a picture on the Overview page.
+1. Log in as a provider and upload a picture on the **Business profile** page.
 2. Log in as a customer, open My profile, and upload a picture.
-3. Both pictures appear in the top navigation.
+3. Both pictures appear in the top navigation. The provider's picture also shows in the **Overview** preview.
 4. Book a service as the customer. The provider sees the customer's picture on the Requests page.
 5. In your Cloudinary dashboard, open Media Library, then `bookandgo/avatars`, to see the uploaded images.
 
@@ -273,7 +280,7 @@ Use a normal browser window for one account and a private window for another, so
 1. Log in as the admin. The stats cards show active users, inactive users, visible services, and hidden services.
 2. In the user list, click **Deactivate** on a customer and confirm. The stats update. That user is sent to the "account deactivated" page on their next click and can no longer log in.
 3. Click **Activate** to restore the user.
-4. As a provider, click **Hide Service** on the Overview page. The Services list on the admin page shows that provider as not visible, and the business disappears from the customer's search.
+4. As a provider, click **Hide Service** on the **Business profile** page. The Services list on the admin page shows that provider as not visible, and the business disappears from the customer's search.
 
 **Check the database**
 ```bash
