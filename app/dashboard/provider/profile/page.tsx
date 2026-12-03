@@ -181,7 +181,7 @@ export default function ProviderProfile() {
           {listingBusy && (
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-ink/30 border-t-ink" />
           )}
-          {listingBusy ? "Updating..." : isListed ? "Hide Service" : "Show Service"}
+          {listingBusy ? "Updating..." : isListed ? "Hide Business" : "Show Service"}
         </button>
         {listingError && (
           <p key={listingError} className="mt-2 animate-shake text-sm text-stamp">
