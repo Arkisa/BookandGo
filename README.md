@@ -12,8 +12,8 @@ A service-booking platform. Customers book time slots with service providers (fo
 - Open a provider's page to see their services, prices, and durations
 - Pick a date and see only the time slots that are actually open
 - Request a booking with optional notes (up to 500 characters)
-- Track bookings under **My bookings**
-- Cancel a pending or confirmed booking
+- Track bookings under **My bookings**, with the date, time (for example 3:00 PM), duration, price, and a colored status
+- Cancel a pending or confirmed booking from **My bookings** (you are asked to confirm first)
 - **Add to Google Calendar** and **download a PDF receipt** for confirmed or completed bookings
 - Change their name and upload a profile picture under **My profile**
 - Get email updates about their bookings
@@ -249,7 +249,7 @@ Use a normal browser window for one account and a private window for another, so
 1. As the provider: on **Services**, add a service (or use a seeded one). On **Availability**, open at least one weekday and set the hours.
 2. As the customer: open the provider, pick the service and a date, choose a time slot, and request the booking.
 3. As the provider: open **Requests** and confirm it. The booking appears on **Calendar**.
-4. As the customer: on **My bookings**, use **Add to Google Calendar** and **Download receipt**.
+4. As the customer: on **My bookings**, use **Add to Google Calendar** and **Download receipt**, or click **Cancel booking** (you are asked to confirm first).
 5. As the provider: mark the booking **completed** after it happens.
 
 **Test the email integration**
