@@ -26,6 +26,36 @@ const statusColor: Record<string, string> = {
   COMPLETED: "text-slate",
 };
 
+type Filter = "ALL" | "PENDING" | "CONFIRMED" | "DONE";
+
+const filters: { value: Filter; label: string }[] = [
+  { value: "ALL", label: "All" },
+  { value: "PENDING", label: "Pending" },
+  { value: "CONFIRMED", label: "Confirmed" },
+  { value: "DONE", label: "Done" },
+];
+
+function matchesFilter(status: string, filter: Filter) {
+  if (filter === "ALL") return true;
+  if (filter === "DONE") {
+    return status === "COMPLETED" || status === "DECLINED" || status === "CANCELLED";
+  }
+  return status === filter;
+}
+
+function getEmptyMessage(filter: Filter) {
+  switch (filter) {
+    case "PENDING":
+      return "No pending bookings.";
+    case "CONFIRMED":
+      return "No confirmed bookings.";
+    case "DONE":
+      return "No completed, declined, or cancelled bookings.";
+    default:
+      return "You haven't booked anything yet.";
+  }
+}
+
 const downloadButton =
   "rounded-sm border border-ink/20 bg-white px-3 py-1.5 text-sm text-ink hover:border-forest hover:-translate-y-0.5";
 
@@ -39,6 +69,7 @@ export default function CustomerBookingsPage() {
   const [actionError, setActionError] = useState("");
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [filter, setFilter] = useState<Filter>("ALL");
 
   useEffect(() => {
     fetch("/api/bookings")
@@ -86,19 +117,40 @@ export default function CustomerBookingsPage() {
     }
   }
 
+  const filteredBookings = bookings.filter((b) => matchesFilter(b.status, filter));
+
   return (
     <main className="mx-auto max-w-3xl px-6 py-12">
       <h1 className="font-serif text-3xl text-ink">Your bookings</h1>
 
+      <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Filter bookings">
+        {filters.map((tab) => (
+          <button
+            key={tab.value}
+            type="button"
+            role="tab"
+            aria-selected={filter === tab.value}
+            onClick={() => setFilter(tab.value)}
+            className={`rounded-sm border px-3 py-1.5 text-sm ${
+              filter === tab.value
+                ? "border-forest bg-forest text-paper"
+                : "border-ink/15 bg-white text-slate hover:border-forest"
+            }`}
+          >
+            {tab.label} ({bookings.filter((b) => matchesFilter(b.status, tab.value)).length})
+          </button>
+        ))}
+      </div>
+
       {loading && <p className="mt-6 animate-pulse text-sm text-slate">Loading...</p>}
       {error && <p className="mt-6 animate-fade-in text-sm text-stamp">{error}</p>}
       {actionError && <p className="mt-6 animate-fade-in text-sm text-stamp">{actionError}</p>}
-      {!loading && !error && bookings.length === 0 && (
-        <p className="mt-6 animate-fade-in text-sm text-slate">You haven't booked anything yet.</p>
+      {!loading && !error && filteredBookings.length === 0 && (
+        <p className="mt-6 animate-fade-in text-sm text-slate">{getEmptyMessage(filter)}</p>
       )}
 
       <div className="mt-6 space-y-3">
-        {bookings.map((b, i) => (
+        {filteredBookings.map((b, i) => (
           <div
             key={b.id}
             style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}
